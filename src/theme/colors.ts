@@ -1,0 +1,32 @@
+/** Verre 360 brand palette */
+export const colors = {
+  background: '#FFFFFF',
+  surface: '#FFFFFF',
+  surfaceMuted: '#F5F5F5',
+  border: '#E8E8E8',
+  primary: '#7A9E87',
+  primaryLight: '#A8C4B0',
+  primaryMuted: '#D4E4DA',
+  primaryDark: '#5F8570',
+  text: '#222222',
+  textSecondary: '#666666',
+  textMuted: '#9A9A93',
+  success: '#7A9E87',
+  warning: '#C9A227',
+  warningMuted: '#F5ECD4',
+  error: '#C45C5C',
+  errorMuted: '#F5E0E0',
+  overlay: 'rgba(0, 0, 0, 0.55)',
+  overlayLight: 'rgba(0, 0, 0, 0.38)',
+  cameraScrim: 'rgba(15, 18, 16, 0.48)',
+  white: '#FFFFFF',
+  /** Scan aura edge glow — matches primary sage palette */
+  scanAura: {
+    blobDark: '#5F8570',
+    blobPrimary: '#7A9E87',
+    blobLight: '#A8C4B0',
+    readyPrimary: '#7A9E87',
+    readyLight: '#A8C4B0',
+    sweepBloom: '#A8C4B0',
+  },
+} as const;

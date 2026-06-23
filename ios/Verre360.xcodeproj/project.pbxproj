@@ -9,9 +9,19 @@
 /* Begin PBXBuildFile section */
 		0C80B921A6F3F58F76C31292 /* libPods-Verre360.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DCACB8F33CDC322A6C60F78 /* libPods-Verre360.a */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
+		40D7742AEDFD447C909B6CE1 /* CormorantGaramond-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = CF60F31713434D0ABFC06795 /* CormorantGaramond-Regular.ttf */; };
+		42B2DFC125E842598028BEE9 /* CormorantGaramond-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = EFBBA611A6A24C5FB0430950 /* CormorantGaramond-SemiBold.ttf */; };
+		443FAB7544A44F8E858B6305 /* CormorantGaramond-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 84152BA1182D4F149E13A2D2 /* CormorantGaramond-Bold.ttf */; };
+		5104FCE4D3964F4885025BF0 /* CormorantGaramond-SemiBoldItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB4E0DC61726413999CC7D44 /* CormorantGaramond-SemiBoldItalic.ttf */; };
+		536CC0E97CAA42C68D640384 /* CormorantGaramond-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B73F34E3EDCA4FD298C6F3D1 /* CormorantGaramond-Medium.ttf */; };
+		68424EA11A0240D0A1FAD88E /* CormorantGaramond-Light.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 549594BFAD4B46F6BE633BA3 /* CormorantGaramond-Light.ttf */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		85ED2743459548C1907EB57D /* CormorantGaramond-MediumItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9FC29AECB94A4C919EDD8DE8 /* CormorantGaramond-MediumItalic.ttf */; };
+		9CD09417C37E4CB98EDEDDFC /* CormorantGaramond-LightItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7A29AC5AB84D403CBBD76A42 /* CormorantGaramond-LightItalic.ttf */; };
+		A3E614231D724BB3858DC394 /* CormorantGaramond-Italic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 26E9D174360E47B4B80094B0 /* CormorantGaramond-Italic.ttf */; };
 		DE362748448F11C98F23E067 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
+		F73F68F75C8E49F482E837F4 /* CormorantGaramond-BoldItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E8B884CD891B4C969BB5F9BF /* CormorantGaramond-BoldItalic.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -19,12 +29,22 @@
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = Verre360/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = Verre360/Info.plist; sourceTree = "<group>"; };
 		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = Verre360/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		26E9D174360E47B4B80094B0 /* CormorantGaramond-Italic.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "CormorantGaramond-Italic.ttf"; path = "../src/Assets/fonts/CormorantGaramond-Italic.ttf"; sourceTree = "<group>"; };
 		3B4392A12AC88292D35C810B /* Pods-Verre360.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Verre360.debug.xcconfig"; path = "Target Support Files/Pods-Verre360/Pods-Verre360.debug.xcconfig"; sourceTree = "<group>"; };
+		549594BFAD4B46F6BE633BA3 /* CormorantGaramond-Light.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "CormorantGaramond-Light.ttf"; path = "../src/Assets/fonts/CormorantGaramond-Light.ttf"; sourceTree = "<group>"; };
 		5709B34CF0A7D63546082F79 /* Pods-Verre360.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Verre360.release.xcconfig"; path = "Target Support Files/Pods-Verre360/Pods-Verre360.release.xcconfig"; sourceTree = "<group>"; };
 		5DCACB8F33CDC322A6C60F78 /* libPods-Verre360.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-Verre360.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = Verre360/AppDelegate.swift; sourceTree = "<group>"; };
+		7A29AC5AB84D403CBBD76A42 /* CormorantGaramond-LightItalic.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "CormorantGaramond-LightItalic.ttf"; path = "../src/Assets/fonts/CormorantGaramond-LightItalic.ttf"; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = Verre360/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		84152BA1182D4F149E13A2D2 /* CormorantGaramond-Bold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "CormorantGaramond-Bold.ttf"; path = "../src/Assets/fonts/CormorantGaramond-Bold.ttf"; sourceTree = "<group>"; };
+		9FC29AECB94A4C919EDD8DE8 /* CormorantGaramond-MediumItalic.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "CormorantGaramond-MediumItalic.ttf"; path = "../src/Assets/fonts/CormorantGaramond-MediumItalic.ttf"; sourceTree = "<group>"; };
+		AB4E0DC61726413999CC7D44 /* CormorantGaramond-SemiBoldItalic.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "CormorantGaramond-SemiBoldItalic.ttf"; path = "../src/Assets/fonts/CormorantGaramond-SemiBoldItalic.ttf"; sourceTree = "<group>"; };
+		B73F34E3EDCA4FD298C6F3D1 /* CormorantGaramond-Medium.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "CormorantGaramond-Medium.ttf"; path = "../src/Assets/fonts/CormorantGaramond-Medium.ttf"; sourceTree = "<group>"; };
+		CF60F31713434D0ABFC06795 /* CormorantGaramond-Regular.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "CormorantGaramond-Regular.ttf"; path = "../src/Assets/fonts/CormorantGaramond-Regular.ttf"; sourceTree = "<group>"; };
+		E8B884CD891B4C969BB5F9BF /* CormorantGaramond-BoldItalic.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "CormorantGaramond-BoldItalic.ttf"; path = "../src/Assets/fonts/CormorantGaramond-BoldItalic.ttf"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
+		EFBBA611A6A24C5FB0430950 /* CormorantGaramond-SemiBold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "CormorantGaramond-SemiBold.ttf"; path = "../src/Assets/fonts/CormorantGaramond-SemiBold.ttf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -60,6 +80,23 @@
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
+		471387790EBB46FC8E353C47 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				26E9D174360E47B4B80094B0 /* CormorantGaramond-Italic.ttf */,
+				E8B884CD891B4C969BB5F9BF /* CormorantGaramond-BoldItalic.ttf */,
+				7A29AC5AB84D403CBBD76A42 /* CormorantGaramond-LightItalic.ttf */,
+				549594BFAD4B46F6BE633BA3 /* CormorantGaramond-Light.ttf */,
+				EFBBA611A6A24C5FB0430950 /* CormorantGaramond-SemiBold.ttf */,
+				9FC29AECB94A4C919EDD8DE8 /* CormorantGaramond-MediumItalic.ttf */,
+				CF60F31713434D0ABFC06795 /* CormorantGaramond-Regular.ttf */,
+				84152BA1182D4F149E13A2D2 /* CormorantGaramond-Bold.ttf */,
+				AB4E0DC61726413999CC7D44 /* CormorantGaramond-SemiBoldItalic.ttf */,
+				B73F34E3EDCA4FD298C6F3D1 /* CormorantGaramond-Medium.ttf */,
+			);
+			name = Resources;
+			sourceTree = "<group>";
+		};
 		832341AE1AAA6A7D00B99B32 /* Libraries */ = {
 			isa = PBXGroup;
 			children = (
@@ -75,6 +112,7 @@
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
 				BBD78D7AC51CEA395F1C20DB /* Pods */,
+				471387790EBB46FC8E353C47 /* Resources */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -161,6 +199,16 @@
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				DE362748448F11C98F23E067 /* PrivacyInfo.xcprivacy in Resources */,
+				A3E614231D724BB3858DC394 /* CormorantGaramond-Italic.ttf in Resources */,
+				F73F68F75C8E49F482E837F4 /* CormorantGaramond-BoldItalic.ttf in Resources */,
+				9CD09417C37E4CB98EDEDDFC /* CormorantGaramond-LightItalic.ttf in Resources */,
+				68424EA11A0240D0A1FAD88E /* CormorantGaramond-Light.ttf in Resources */,
+				42B2DFC125E842598028BEE9 /* CormorantGaramond-SemiBold.ttf in Resources */,
+				85ED2743459548C1907EB57D /* CormorantGaramond-MediumItalic.ttf in Resources */,
+				40D7742AEDFD447C909B6CE1 /* CormorantGaramond-Regular.ttf in Resources */,
+				443FAB7544A44F8E858B6305 /* CormorantGaramond-Bold.ttf in Resources */,
+				5104FCE4D3964F4885025BF0 /* CormorantGaramond-SemiBoldItalic.ttf in Resources */,
+				536CC0E97CAA42C68D640384 /* CormorantGaramond-Medium.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -191,9 +239,13 @@
 			inputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-Verre360/Pods-Verre360-frameworks-${CONFIGURATION}-input-files.xcfilelist",
 			);
+			inputPaths = (
+			);
 			name = "[CP] Embed Pods Frameworks";
 			outputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-Verre360/Pods-Verre360-frameworks-${CONFIGURATION}-output-files.xcfilelist",
+			);
+			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -230,9 +282,13 @@
 			inputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-Verre360/Pods-Verre360-resources-${CONFIGURATION}-input-files.xcfilelist",
 			);
+			inputPaths = (
+			);
 			name = "[CP] Copy Pods Resources";
 			outputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-Verre360/Pods-Verre360-resources-${CONFIGURATION}-output-files.xcfilelist",
+			);
+			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -259,7 +315,8 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 8;
+				DEVELOPMENT_TEAM = 36SSUCS4UF;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Verre360/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
@@ -273,12 +330,12 @@
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "org.reactjs.native.example.$(PRODUCT_NAME:rfc1034identifier)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.verre360mobile.app;
 				PRODUCT_NAME = Verre360;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Debug;
@@ -289,7 +346,8 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 8;
+				DEVELOPMENT_TEAM = 36SSUCS4UF;
 				INFOPLIST_FILE = Verre360/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -302,11 +360,11 @@
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "org.reactjs.native.example.$(PRODUCT_NAME:rfc1034identifier)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.verre360mobile.app;
 				PRODUCT_NAME = Verre360;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Release;

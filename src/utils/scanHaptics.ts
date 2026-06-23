@@ -1,0 +1,24 @@
+import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
+
+const options = {
+  enableVibrateFallback: true,
+  ignoreAndroidSystemSettings: false,
+};
+
+export const scanHaptics = {
+  start(): void {
+    ReactNativeHapticFeedback.trigger('impactLight', options);
+  },
+  ready(): void {
+    ReactNativeHapticFeedback.trigger('impactMedium', options);
+  },
+  success(): void {
+    ReactNativeHapticFeedback.trigger('notificationSuccess', options);
+  },
+  failure(): void {
+    ReactNativeHapticFeedback.trigger('notificationWarning', options);
+  },
+  capture(): void {
+    ReactNativeHapticFeedback.trigger('impactLight', options);
+  },
+};

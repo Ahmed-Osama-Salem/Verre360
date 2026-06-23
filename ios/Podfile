@@ -5,6 +5,10 @@ require Pod::Executable.execute_command('node', ['-p',
     {paths: [process.argv[1]]},
   )', __dir__]).strip
 
+# Hermes V1 prebuilt engine does not ship legacy inspector/RuntimeAdapter.h.
+# Ensure all Debug targets that enable the debugger also define HERMES_V1_ENABLED.
+ENV['RCT_HERMES_V1_ENABLED'] = '1'
+
 platform :ios, min_ios_version_supported
 prepare_react_native_project!
 
@@ -30,5 +34,31 @@ target 'Verre360' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+
+    # VisionCamera Release/archive builds can fail on Xcode 26 with batch Swift compilation.
+    # Hermes V1 prebuilt engine removes the legacy inspector/RuntimeAdapter.h.
+    # Any Debug pod that enables the Hermes debugger must also define
+    # HERMES_V1_ENABLED so it compiles against the new CDP APIs.
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |build_config|
+        build_config.build_settings['SWIFT_COMPILATION_MODE'] = 'singlefile'
+
+        if ['VisionCamera', 'VisionCameraWorklets'].include?(target.name)
+          build_config.build_settings['SWIFT_ENABLE_BATCH_MODE'] = 'NO'
+        end
+
+        next unless build_config.name == 'Debug'
+
+        defs = build_config.build_settings['GCC_PREPROCESSOR_DEFINITIONS']
+        next if defs.nil?
+
+        defs = [defs] if defs.is_a?(String)
+        next unless defs.any? { |d| d.to_s.include?('HERMES_ENABLE_DEBUGGER') }
+        next if defs.any? { |d| d.to_s.include?('HERMES_V1_ENABLED') }
+
+        defs << 'HERMES_V1_ENABLED=1'
+        build_config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] = defs
+      end
+    end
   end
 end
