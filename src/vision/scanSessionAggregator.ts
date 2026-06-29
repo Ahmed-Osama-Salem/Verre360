@@ -17,6 +17,8 @@ export type ScanSampleRecord = {
   skipReason: string | null;
   nominalMm: number | null;
   sizeCode: string | null;
+  /** Reference card looked tilted — measurement scale is less trustworthy. */
+  tilted: boolean;
 };
 
 export type ScanSessionSummary = {
@@ -41,6 +43,17 @@ function median(values: number[]): number {
   return sorted.length % 2 === 0
     ? (sorted[mid - 1] + sorted[mid]) / 2
     : sorted[mid];
+}
+
+/** Drop single-shot glare outliers (e.g. B → J, H → 69 mm glitch) before median. */
+function robustMedian(values: number[]): number {
+  if (values.length <= 2) {
+    return median(values);
+  }
+  const initial = median(values);
+  const maxDelta = initial < 66 ? 5 : 12;
+  const filtered = values.filter(v => Math.abs(v - initial) <= maxDelta);
+  return median(filtered.length >= 2 ? filtered : values);
 }
 
 export function hasAcceptedSample(samples: ScanSampleRecord[]): boolean {
@@ -71,6 +84,8 @@ export function classifyScanSample(
       measuredMm: null,
     };
   }
+  // lowContrast is kept on the result for diagnostics/tuning only — we no longer
+  // reject here; the analyzer applies a low-contrast measurement path instead.
   return {
     accepted: true,
     skipReason: null,
@@ -86,7 +101,13 @@ export function buildSampleRecord(
 ): ScanSampleRecord {
   const { accepted, skipReason, measuredMm } = classifyScanSample(result);
   const match =
-    measuredMm != null ? getClosestLidMatch(measuredMm) : null;
+    measuredMm != null
+      ? getClosestLidMatch(measuredMm, {
+          measurementClass: result.measurementClass,
+          rimContrastLuma: result.rimContrastLuma,
+          usePoolTiebreak: true,
+        })
+      : null;
   return {
     index,
     phase,
@@ -97,7 +118,32 @@ export function buildSampleRecord(
     skipReason,
     nominalMm: match?.nominalMm ?? null,
     sizeCode: match?.sizeCode ?? null,
+    tilted: result.tiltWarning != null,
   };
+}
+
+/**
+ * Choose which accepted samples drive the final measurement. Burst shots are
+ * taken after the user locks in (steadier than early probes), and non-tilted
+ * shots scale correctly, so we prefer those — falling back gracefully so a
+ * usable measurement is never discarded.
+ */
+function pickMeasurementPool(
+  accepted: ScanSampleRecord[],
+): ScanSampleRecord[] {
+  const burst = accepted.filter(s => s.phase === 'burst');
+  const burstSteady = burst.filter(s => !s.tilted);
+  if (burstSteady.length > 0) {
+    return burstSteady;
+  }
+  if (burst.length > 0) {
+    return burst;
+  }
+  const steady = accepted.filter(s => !s.tilted);
+  if (steady.length > 0) {
+    return steady;
+  }
+  return accepted;
 }
 
 export function formatSampleLogLine(sample: ScanSampleRecord): string {
@@ -105,9 +151,15 @@ export function formatSampleLogLine(sample: ScanSampleRecord): string {
   if (!sample.accepted) {
     return `[${tag} #${sample.index}] SKIP — ${sample.skipReason}`;
   }
-  return `[${tag} #${sample.index}] OK — ${sample.measuredMm!.toFixed(
+  const raw = sample.result.rawDiameterMm;
+  const corrected = sample.measuredMm!;
+  const rawNote =
+    raw != null && Math.abs(raw - corrected) > 0.05
+      ? ` (raw ${raw.toFixed(1)} mm)`
+      : '';
+  return `[${tag} #${sample.index}] OK — ${corrected.toFixed(
     1,
-  )} mm → Size ${sample.sizeCode} (${sample.nominalMm} mm nominal)`;
+  )} mm${rawNote} → Size ${sample.sizeCode} (${sample.nominalMm} mm nominal)`;
 }
 
 export function aggregateScanSession(
@@ -139,10 +191,19 @@ export function aggregateScanSession(
     };
   }
 
-  const diameters = accepted.map(s => s.measuredMm!);
-  const medianMm = Math.round(median(diameters) * 10) / 10;
-  const closestMatch = getClosestLidMatch(medianMm);
+  const pool = pickMeasurementPool(accepted);
+  const diameters = pool.map(s => s.measuredMm!);
+  const medianMm = Math.round(robustMedian(diameters) * 10) / 10;
+  const referenceSample = pool.find(s => s.result.measurementClass != null);
+  const closestMatch = getClosestLidMatch(medianMm, {
+    measurementClass: referenceSample?.result.measurementClass,
+    rimContrastLuma: referenceSample?.result.rimContrastLuma,
+    usePoolTiebreak: true,
+  });
 
+  log(
+    `Measurement pool: ${pool.length} of ${accepted.length} accepted shots (${pool[0].phase}-based${pool.some(s => s.tilted) ? '' : ', steady'})`,
+  );
   log(`Diameter samples (mm): ${diameters.map(d => d.toFixed(1)).join(', ')}`);
   log(`Median diameter: ${medianMm.toFixed(1)} mm`);
   if (closestMatch != null) {
@@ -153,7 +214,7 @@ export function aggregateScanSession(
   }
 
   const nominalCounts = new Map<number, number>();
-  for (const sample of accepted) {
+  for (const sample of pool) {
     if (sample.nominalMm != null) {
       nominalCounts.set(
         sample.nominalMm,
@@ -194,8 +255,7 @@ export function pickRepresentativeSample(
   if (accepted.length === 0) {
     return null;
   }
-  const burstAccepted = accepted.filter(s => s.phase === 'burst');
-  const pool = burstAccepted.length > 0 ? burstAccepted : accepted;
+  const pool = pickMeasurementPool(accepted);
   let best = pool[0];
   let bestDist = Math.abs(best.measuredMm! - medianMm);
   for (let i = 1; i < pool.length; i++) {

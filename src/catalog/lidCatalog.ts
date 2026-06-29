@@ -8,6 +8,7 @@ import {
 } from './lidMatching';
 import {
   THIN_LINE_LID_CATALOG,
+  getLidEntryBySizeCode,
   type LidSizeCode,
   type ThinLineLidEntry,
 } from './thinLineLids';
@@ -121,5 +122,33 @@ export function getLidRecommendation(
     subtitle,
     product,
     catalogEntry: best.entry,
+  };
+}
+
+/** Direct path when inventory already knows the size — no lid measurement needed. */
+export function getRecommendationForSizeCode(
+  sizeCode: LidSizeCode,
+): LidRecommendation | null {
+  const entry = getLidEntryBySizeCode(sizeCode);
+  if (entry == null) {
+    return null;
+  }
+  const product = getShopProductById(entry.shopProductId);
+  if (product == null) {
+    return null;
+  }
+  const { title, subtitle } = customerCopy(entry, 'high', false);
+  return {
+    sizeCode: entry.sizeCode,
+    nominalMm: entry.diameterMm,
+    deltaMm: 0,
+    absDeltaMm: 0,
+    isConfirmed: entry.confirmed,
+    confidence: 'high',
+    ambiguous: false,
+    title,
+    subtitle: 'This is the replacement lid we recommend for your jar.',
+    product,
+    catalogEntry: entry,
   };
 }

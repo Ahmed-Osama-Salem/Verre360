@@ -23,6 +23,8 @@ let centeredHold = 0;
 let lastValidLidDiameterPx = 0;
 let lastCardSide: CardSide | null = null;
 let lastStatus: LiveScanStatus = 'searching';
+let lastMotionDiameterPx = 0;
+let motionStreak = 0;
 
 function cardSideFromRaw(side: number): CardSide | null {
   if (side === 0) {
@@ -52,6 +54,8 @@ export function setLiveScanProcessingEnabled(enabled: boolean): void {
     lastValidLidDiameterPx = 0;
     lastCardSide = null;
     lastStatus = 'searching';
+    lastMotionDiameterPx = 0;
+    motionStreak = 0;
   }
 }
 
@@ -99,8 +103,30 @@ function publishDetection(
   } else if (lidDiameterPx > 0) {
     lastValidLidDiameterPx = lidDiameterPx;
   }
-  const effectiveDiameter =
-    lidDiameterPx > 0 ? lidDiameterPx : lastValidLidDiameterPx;
+  const effectiveDiameter = lidFound
+    ? lidDiameterPx > 0
+      ? lidDiameterPx
+      : lastValidLidDiameterPx
+    : 0;
+
+  const previewWidth = frameW;
+  const previewHeight = frameH;
+
+  // Steadiness: a large frame-to-frame change in lid diameter means the camera
+  // is moving. Require two consecutive jumps so a single noisy read doesn't nag.
+  let steady = true;
+  if (lidFoundRaw && lidDiameterPx > 0) {
+    if (lastMotionDiameterPx > 0) {
+      const rel =
+        Math.abs(lidDiameterPx - lastMotionDiameterPx) / lastMotionDiameterPx;
+      motionStreak = rel > LIVE_SCAN.steadyMaxDelta ? motionStreak + 1 : 0;
+    }
+    lastMotionDiameterPx = lidDiameterPx;
+    steady = motionStreak < 2;
+  } else {
+    motionStreak = 0;
+    lastMotionDiameterPx = 0;
+  }
   const sizeRatio = frameMin > 0 ? effectiveDiameter / frameMin : 0;
   const sizeOk =
     sizeRatio >= LIVE_SCAN.lidMinSizeRatio &&
@@ -152,6 +178,11 @@ function publishDetection(
       lidFound,
       lidCentered,
       cardSide: cardFound ? lastCardSide : null,
+      steady,
+      previewWidth,
+      previewHeight,
+      cardLongEdgePx: cardFound ? cardLongEdgePx : 0,
+      effectiveLidDiameterPx: lidFound ? effectiveDiameter : 0,
     },
   });
 }

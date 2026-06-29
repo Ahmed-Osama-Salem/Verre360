@@ -1,157 +1,153 @@
-import React from 'react';
-import {
-  Platform,
-  PlatformColor,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import {
-  LiquidGlassView,
-  isLiquidGlassSupported,
-} from '@callstack/liquid-glass';
+import React, { useMemo } from 'react';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SCAN_GUIDE_COPY } from '../copy/scanGuideCopy';
+import type { ProductScanSession } from '../types/productScanSession';
+import { getProductSessionDisplay } from '../utils/productSessionDisplay';
 import type { ScanBannerVariant } from '../vision/scanSessionCopy';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { ms } from '../theme/scale';
 
-export const CAMERA_HEADER_ROW_HEIGHT = ms(48);
-export const CAMERA_HEADER_SUBTITLE_HEIGHT = ms(52);
+export const CAMERA_HEADER_ROW_HEIGHT = ms(44);
+export const CAMERA_HEADER_PRODUCT_HEIGHT = ms(52);
+export const CAMERA_HEADER_SUBTITLE_HEIGHT = ms(36);
 
 type CameraScanHeaderProps = {
   topInset: number;
-  onGoHome: () => void;
+  onBack: () => void;
   onOpenSetupGuide?: () => void;
   showSetupGuide?: boolean;
-  /** Instruction line — defaults to camera subtitle copy. */
+  title?: string;
   subtitle?: string;
   showSubtitle?: boolean;
   subtitleVariant?: ScanBannerVariant;
+  productSession?: ProductScanSession;
 };
-
-const GlassIconButton = ({
-  onPress,
-  accessibilityLabel,
-  children,
-  minWidth = ms(40),
-}: {
-  onPress: () => void;
-  accessibilityLabel: string;
-  children: React.ReactNode;
-  minWidth?: number;
-}) => (
-  <TouchableOpacity
-    onPress={onPress}
-    accessibilityLabel={accessibilityLabel}
-    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-    activeOpacity={0.88}
-  >
-    <LiquidGlassView
-      style={[
-        styles.iconButton,
-        { minWidth },
-        !isLiquidGlassSupported && styles.iconButtonFallback,
-      ]}
-      interactive
-      effect="clear"
-      colorScheme="system"
-    >
-      {children}
-    </LiquidGlassView>
-  </TouchableOpacity>
-);
 
 const CameraScanHeader = ({
   topInset,
-  onGoHome,
+  onBack,
   onOpenSetupGuide,
   showSetupGuide = false,
+  title = SCAN_GUIDE_COPY.cameraTitle,
   subtitle = SCAN_GUIDE_COPY.cameraSubtitle,
   showSubtitle = true,
-  subtitleVariant = 'default',
+  subtitleVariant: _subtitleVariant = 'default',
+  productSession,
 }: CameraScanHeaderProps) => {
-  const labelColor =
-    Platform.OS === 'ios' && isLiquidGlassSupported
-      ? PlatformColor('labelColor')
-      : colors.white;
+  const productDisplay = useMemo(
+    () => (productSession != null ? getProductSessionDisplay(productSession) : null),
+    [productSession],
+  );
 
-  const subtitleGlassVariant =
-    subtitleVariant === 'ready'
-      ? styles.subtitleGlassReady
-      : subtitleVariant === 'warn'
-        ? styles.subtitleGlassWarn
-        : null;
+  const productMeta = useMemo(() => {
+    if (productDisplay == null) {
+      return null;
+    }
+    const parts: string[] = [];
+    if (productDisplay.brand) {
+      parts.push(productDisplay.brand);
+    }
+    if (productDisplay.sizeCode) {
+      parts.push(`Size ${productDisplay.sizeCode}`);
+    }
+    return parts.length > 0 ? parts.join(' · ') : null;
+  }, [productDisplay]);
+
+  const showProductRow = productDisplay != null;
+  const showSubtitleRow = showSubtitle && !showProductRow && subtitle.length > 0;
 
   return (
-    <View
-      style={[
-        styles.header,
-        {
-          paddingTop: topInset + ms(8),
-        },
-      ]}
-    >
-      <View style={styles.topRow}>
-        <GlassIconButton onPress={onGoHome} accessibilityLabel="Go back to home">
-          <Text style={[styles.backIcon, { color: labelColor }]}>←</Text>
-        </GlassIconButton>
-
-        <Text style={[styles.title, { color: labelColor }]}>Scan your lid</Text>
-
-        {showSetupGuide && onOpenSetupGuide ? (
-          <GlassIconButton
-            onPress={onOpenSetupGuide}
-            accessibilityLabel="Open setup guide"
-            minWidth={ms(72)}
+    <View style={[styles.header, { paddingTop: topInset + ms(8) }]}>
+      <View style={styles.panel}>
+        <View style={styles.toolbar}>
+          <TouchableOpacity
+            onPress={onBack}
+            accessibilityLabel="Go back"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            activeOpacity={0.88}
+            style={styles.backBtn}
           >
-            <Text style={[styles.setupGuideText, { color: labelColor }]}>
-              {SCAN_GUIDE_COPY.setupGuideButton}
-            </Text>
-          </GlassIconButton>
-        ) : (
-          <View style={styles.sideSpacer} />
-        )}
-      </View>
+            <Text style={styles.backChevron}>‹</Text>
+            <Text style={styles.backLabel}>Back</Text>
+          </TouchableOpacity>
 
-      {showSubtitle ? (
-        <LiquidGlassView
-          style={[
-            styles.subtitleGlass,
-            !isLiquidGlassSupported && styles.subtitleGlassFallback,
-            subtitleGlassVariant,
-          ]}
-          interactive
-          effect="clear"
-          colorScheme="system"
-        >
-          <Text
-            style={[
-              styles.subtitle,
-              Platform.OS === 'ios' && isLiquidGlassSupported
-                ? { color: PlatformColor('labelColor') }
-                : styles.subtitleFallback,
-            ]}
-            numberOfLines={3}
-          >
+          <Text style={styles.title} numberOfLines={1}>
+            {title}
+          </Text>
+
+          {showSetupGuide && onOpenSetupGuide ? (
+            <TouchableOpacity
+              onPress={onOpenSetupGuide}
+              accessibilityLabel="Open setup guide"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              activeOpacity={0.88}
+              style={styles.guideBtn}
+            >
+              <Text style={styles.guideText}>
+                {SCAN_GUIDE_COPY.setupGuideButton}
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.sideSpacer} />
+          )}
+        </View>
+
+        {showProductRow && productDisplay != null ? (
+          <View style={styles.productRow}>
+            {productDisplay.imageUrl ? (
+              <Image
+                source={{ uri: productDisplay.imageUrl }}
+                style={styles.thumbnail}
+                resizeMode="cover"
+              />
+            ) : (
+              <View style={[styles.thumbnail, styles.thumbnailPlaceholder]}>
+                <Text style={styles.placeholderLetter}>
+                  {productDisplay.name.charAt(0).toUpperCase()}
+                </Text>
+              </View>
+            )}
+
+            <View style={styles.productText}>
+              <Text style={styles.productName} numberOfLines={1}>
+                {productDisplay.name}
+              </Text>
+              {productMeta ? (
+                <Text style={styles.productMeta} numberOfLines={1}>
+                  {productMeta}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+
+        {showSubtitleRow ? (
+          <Text style={styles.subtitle} numberOfLines={2}>
             {subtitle}
           </Text>
-        </LiquidGlassView>
-      ) : null}
+        ) : null}
+      </View>
     </View>
   );
 };
 
 export function getCameraHeaderHeight(
   topInset: number,
-  showSubtitle: boolean,
+  options?: { hasProduct?: boolean; hasSubtitle?: boolean },
 ): number {
+  const hasProduct = options?.hasProduct ?? false;
+  const hasSubtitle = options?.hasSubtitle ?? false;
+
   return (
     topInset +
     ms(8) +
+    ms(10) +
     CAMERA_HEADER_ROW_HEIGHT +
-    (showSubtitle ? CAMERA_HEADER_SUBTITLE_HEIGHT + ms(8) : ms(8))
+    (hasProduct ? ms(10) + CAMERA_HEADER_PRODUCT_HEIGHT : 0) +
+    (hasSubtitle ? ms(8) + CAMERA_HEADER_SUBTITLE_HEIGHT : 0) +
+    ms(10) +
+    ms(8)
   );
 }
 
@@ -166,75 +162,113 @@ const styles = StyleSheet.create({
     zIndex: 12,
     paddingHorizontal: ms(14),
     paddingBottom: ms(8),
-    gap: ms(8),
   },
-  topRow: {
+  panel: {
+    backgroundColor: colors.white,
+    borderRadius: ms(16),
+    paddingHorizontal: ms(12),
+    paddingVertical: ms(10),
+    gap: ms(10),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: ms(4) },
+    shadowOpacity: 0.14,
+    shadowRadius: ms(12),
+    elevation: 6,
+  },
+  toolbar: {
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: CAMERA_HEADER_ROW_HEIGHT,
   },
-  iconButton: {
-    minHeight: ms(40),
-    borderRadius: ms(20),
-    paddingHorizontal: ms(10),
+  backBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.16)',
+    gap: ms(2),
+    minHeight: ms(36),
+    paddingHorizontal: ms(10),
+    paddingVertical: ms(6),
+    borderRadius: ms(18),
+    backgroundColor: colors.primaryMuted,
   },
-  iconButtonFallback: {
-    backgroundColor: 'rgba(14, 18, 16, 0.72)',
+  backChevron: {
+    fontFamily: fonts.regular,
+    fontSize: ms(24),
+    lineHeight: ms(28),
+    marginTop: -ms(2),
+    color: colors.primaryDark,
   },
-  backIcon: {
+  backLabel: {
     fontFamily: fonts.semiBold,
-    fontSize: ms(22),
-    lineHeight: ms(26),
+    fontSize: ms(14),
+    color: colors.primaryDark,
   },
   title: {
     flex: 1,
     fontFamily: fonts.semiBold,
-    fontSize: ms(17),
-    color: colors.white,
+    fontSize: ms(16),
+    color: colors.primaryDark,
     textAlign: 'center',
-    paddingHorizontal: ms(6),
+    paddingHorizontal: ms(8),
   },
-  subtitleGlass: {
-    width: '100%',
-    minHeight: CAMERA_HEADER_SUBTITLE_HEIGHT,
-    borderRadius: ms(18),
-    paddingHorizontal: ms(16),
-    paddingVertical: ms(12),
-    alignItems: 'center',
+  guideBtn: {
+    minWidth: ms(72),
+    alignItems: 'flex-end',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    paddingVertical: ms(4),
   },
-  subtitleGlassFallback: {
-    backgroundColor: 'rgba(14, 18, 16, 0.88)',
-    borderColor: 'rgba(255, 255, 255, 0.14)',
-  },
-  subtitleGlassReady: {
-    borderColor: colors.primary,
-  },
-  subtitleGlassWarn: {
-    borderColor: colors.warning,
-  },
-  subtitle: {
+  guideText: {
     fontFamily: fonts.medium,
-    fontSize: ms(14),
-    lineHeight: ms(20),
-    textAlign: 'center',
-  },
-  subtitleFallback: {
-    color: colors.white,
-  },
-  setupGuideText: {
-    fontFamily: fonts.medium,
-    fontSize: ms(10),
-    textAlign: 'center',
-    lineHeight: ms(12),
+    fontSize: ms(13),
+    color: colors.primary,
   },
   sideSpacer: {
+    minWidth: ms(72),
+  },
+  productRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: ms(10),
+    paddingTop: ms(2),
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  thumbnail: {
     width: ms(40),
+    height: ms(40),
+    borderRadius: ms(8),
+    backgroundColor: colors.primaryMuted,
+  },
+  thumbnailPlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  placeholderLetter: {
+    fontFamily: fonts.semiBold,
+    fontSize: ms(16),
+    color: colors.primaryDark,
+  },
+  productText: {
+    flex: 1,
+    gap: ms(2),
+  },
+  productName: {
+    fontFamily: fonts.semiBold,
+    fontSize: ms(14),
+    lineHeight: ms(18),
+    color: colors.text,
+  },
+  productMeta: {
+    fontFamily: fonts.regular,
+    fontSize: ms(12),
+    lineHeight: ms(16),
+    color: colors.textSecondary,
+  },
+  subtitle: {
+    fontFamily: fonts.regular,
+    fontSize: ms(13),
+    lineHeight: ms(18),
+    textAlign: 'center',
+    color: colors.textSecondary,
+    paddingHorizontal: ms(4),
   },
 });

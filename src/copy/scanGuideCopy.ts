@@ -39,6 +39,11 @@ export const SCAN_GUIDE_COPY = {
   coachNextButtonDemo: 'Next — watch it work',
   coachButton: 'Got it — open camera',
   coachBackButton: 'Back',
+  coachSceneModeLabel: 'Lid surface (helps accuracy)',
+  coachSceneModeAuto: 'Auto',
+  coachSceneModeDark: 'Dark lid',
+  coachSceneModeLight: 'Light lid',
+  coachSceneModeMetallic: 'Metallic',
 
   coachAlignPageTitle: 'Align in the camera',
   coachAlignPageSubtitle: 'Center the cross on your lid and keep both in the frame.',
@@ -99,7 +104,7 @@ export const SCAN_GUIDE_COPY = {
     {
       number: 3,
       title: 'Hold still',
-      body: 'Stay steady until the scan finishes.',
+      body: 'Stay steady until you see Analyzing. The circle may disappear, but keep holding still until you see Analyzing.',
     },
   ] as const satisfies readonly ScanCoachStepItem[],
 
@@ -109,6 +114,11 @@ export const SCAN_GUIDE_COPY = {
   cameraDistancePill: 'Hold phone straight above ↓',
   gapLabel: 'Leave a gap',
   crossCenterHint: 'Set cross in the center of the lid',
+
+  /** Shown on the capturing chip only — no in-frame banner. */
+  liveLockedCapturing: 'Capturing photos…',
+  liveHoldStillForCapture: 'Hold still…',
+  capturingChip: 'Capturing…',
 
   liveReady: 'Ready — hold steady, capturing automatically',
   liveVerifying:
@@ -121,21 +131,36 @@ export const SCAN_GUIDE_COPY = {
     'Move closer — lid and card need to be larger in the frame',
   liveTooClose:
     'Move back — keep the full lid and card in the frame',
+  liveHoldStill: 'Hold the phone still — almost there',
+  liveAlignToCircle:
+    'Adjust until the circle hugs your lid (88%+ alignment)',
+  liveAligningHold: 'Hold steady — locking alignment…',
   liveSearching: 'Cross on lid center · card below inside the frame',
   liveProbeCardHint:
     'Card not clear in photo — slowly move closer or back, then hold steady',
   liveProbeLidHint:
     'Lid not clear in photo — center the cross on your lid and hold steady',
+  liveProbeContrastHint:
+    'Hard to see the lid edge — use a contrasting surface (dark lid → light surface)',
+  liveProbeMismatchHint: 'Adjust to match lid edge',
   cardZoneDistanceHint: 'Slowly move closer or back',
 
   sessionLookingForCard: 'Looking for your card...',
   sessionCardFound: 'Card found — now find the lid...',
   sessionLidFound: 'Lid found — hold steady...',
 
+  analyzingMeasuring: 'Measuring your lid…',
+  analyzingCapturing: 'Capturing photos — hold steady…',
+  analyzingMatching: 'Matching catalog sizes…',
+  analyzingConfirming: 'Double-checking the size…',
+  analyzingFinding: 'Finding your best fit…',
+
   failureCard:
     'Lay a standard card flat below the lid, fully inside the frame, with even light. Then scan again.',
   failureLid:
     'Align the cross with the center of your lid inside the frame on a flat, contrasting surface. Then tap Start scan.',
+  failureLowContrast:
+    'The lid edge is hard to see against this surface. Place a dark lid on a white or light surface (or a light lid on a dark one), then scan again.',
   failureBoth:
     'We need both the lid and the card in one sharp photo. Hold steady when the frame turns green.',
   failureGeneric:
@@ -145,8 +170,21 @@ export const SCAN_GUIDE_COPY = {
   failureTimeout:
     'Align the lid and card until the frame turns green, then hold still. Tap Start scan to try again.',
 
+  failureRetryHint: 'Tap Start scan below to try again',
+
+  // Progressive coaching — shown when the same problem repeats, with a more
+  // specific fix and a pointer to the setup guide (top-right).
+  failureCardRepeat:
+    'Still no card. Lay a flat bank/ID card fully below the lid with even light — no edges cut off. Tap the guide (top-right) to see how.',
+  failureLidRepeat:
+    'Still can’t read the lid. Put it on a flat, plain, contrasting surface and set the cross dead-center. Tap the guide (top-right) for an example.',
+  failureContrastRepeat:
+    'The surface is still too close in color to the lid. Dark lid → white surface, light lid → dark surface. Tap the guide (top-right) for examples.',
+  failureGenericRepeat:
+    'Let’s reset the setup. Tap the guide (top-right) to review placement, then scan again.',
+
   homeScanStep:
-    'Align the cross with your lid center and keep a standard card below — capture when ready.',
+    'Optional: scan the jar barcode if you have one, then align the cross with your lid center and keep a standard card below.',
   resultAddCard: 'Add a standard card',
   resultRetryWithCard:
     'Lay a standard card below the lid, then scan again so we can find the right replacement.',
@@ -166,6 +204,100 @@ export const SCAN_GUIDE_COPY = {
   scanBannerHoldPosition: 'Hold still — keep the cross on your lid center',
   scanBannerTimedOut: 'Scan timed out — tap Start scan to try again',
   scanBannerIdle: 'Tap Start scan when your lid and card are in the frame',
+
+  barcodeHubScreenTitle: 'Start scan',
+  barcodeHubHeadline: 'Identify your jar',
+  barcodeHubTitle: 'How would you like to identify your jar?',
+  barcodeHubSubtitle:
+    'Scan or enter the barcode on your jar label — we’ll find the right lid size.',
+  barcodeHubScanCard: 'Scan Barcode',
+  barcodeHubScanCardBody: 'Use your camera to read the label',
+  barcodeHubEnterCard: 'Enter Barcode',
+  barcodeHubEnterCardBody: 'Type the numbers from the packaging',
+  barcodeHubOr: 'or',
+  barcodeHubScanLid: 'Scan your lid',
+  barcodeHubScanLidBody:
+    'No barcode handy? Measure your lid with the camera instead.',
+  barcodeHubDebugDivider: 'debug',
+  barcodeHubDebugScanLidBody: 'Skip barcode and test the lid scan directly.',
+  barcodeHubProgress: ['Barcode', 'Identify', 'Lid', 'Design'] as const,
+
+  barcodeCameraTitle: 'Scan product barcode',
+  barcodeCameraSubtitle: 'Point your camera at the barcode on the jar or label',
+  barcodeCameraLooking: 'Looking for barcode…',
+  barcodeCameraLoading: 'Fetching product info…',
+  barcodeCameraError: 'Could not look up this barcode — try again',
+
+  barcodeManualTitle: 'Enter barcode',
+  barcodeManualSubtitle: 'Type the numbers printed below the barcode',
+  barcodeManualPlaceholder: 'Enter barcode digits',
+  barcodeManualInvalid: 'Enter a valid barcode (8–13 digits)',
+  barcodeManualLookup: 'Look up product',
+  barcodeManualScanInstead: 'Scan with camera instead',
+
+  productConfirmTitle: 'Your jar',
+  productConfirmMatchedBadge: 'We’ve matched this jar before.',
+  productConfirmNewBadge: 'One more step',
+  productConfirmNewBody:
+    'Scan your lid so we can find the correct replacement size.',
+  productConfirmSizeLabel: (sizeCode: string) => `Size ${sizeCode}`,
+  productConfirmDesignLid: 'Design Your Lid',
+  productConfirmVerifyLid: 'Verify by Scanning My Lid',
+  productConfirmScanLid: 'Scan My Lid',
+  productConfirmOffUnavailable: 'Product details unavailable from Open Food Facts',
+
+  cameraCopyValidation: 'This scan is optional and will verify your lid.',
+  cameraCopyDiscovery:
+    'Scan your lid on a flat surface with a card below for scale.',
+
+  cameraTitle: 'Scan your lid',
+
+  resultSavedForFuture: '',
+  resultSizeMatch: (sizeCode: string) =>
+    `Verified — your lid matches Size ${sizeCode}.`,
+  resultSizeMismatch: (expected: string, measured: string) =>
+    `Expected Size ${expected} · Scanned Size ${measured}`,
+
+  homeHeroSubtitle:
+    'Scan or enter your jar’s barcode — we’ll find the right replacement lid.',
+  homeStep1Title: 'Scan or enter barcode',
+  homeStep1Body: 'Use your camera or type the numbers from the label.',
+  homeStep2Title: 'We identify your jar',
+  homeStep2Body: 'We look up your jar and find the right lid size.',
+  homeStep3Title: 'Scan your lid if needed',
+  homeStep3Body: 'If we need a lid scan, we’ll guide you through it.',
+  homeStep4Title: 'Design your replacement',
+  homeStep4Body: 'Choose finish and color, then order your custom lid.',
+
+  /** @deprecated use barcodeHub* — kept for type compat during migration */
+  barcodeEntryTitle: 'Does your jar have a barcode?',
+  barcodeEntrySubtitle:
+    'Scan the product barcode first if you have one — it helps us identify your jar.',
+  barcodeEntryYes: 'Yes — scan barcode',
+  barcodeEntryNo: 'No barcode — scan my lid',
+  barcodeCameraSkip: 'Skip to lid scan',
+  productConfirmInventoryKnown: (sizeCode: string, brand: string, name: string) =>
+    `Size ${sizeCode} · ${brand} · ${name}`,
+  productConfirmInventorySize: (sizeCode: string) =>
+    `Known in inventory: Size ${sizeCode}`,
+  productConfirmNotInInventory:
+    'Scan your lid to find the correct replacement size.',
+  productConfirmContinue: 'Continue to lid scan',
+
+  cameraProductSubtitle: (name: string) => `Product: ${name}`,
+  cameraProductChipHint: 'Scan the lid on this jar',
+  cameraExpectedSizeSubtitle: (sizeCode: string) =>
+    `Expected Size ${sizeCode} — scan your lid`,
+
+  resultProductEyebrow: 'Product',
+  resultInventoryLine: (sizeCode: string, brand: string, name: string) =>
+    `Inventory: Size ${sizeCode} · ${brand} · ${name}`,
+  resultSizeComparison: (inventorySize: string, measuredSize: string) =>
+    `Inventory: Size ${inventorySize} · Measured: Size ${measuredSize}`,
+  resultSavedToInventory: '',
+
+  homeBarcodeStep:
+    'Scan or enter your jar’s barcode — we’ll identify your jar and find the right lid.',
 } as const;
 
 export const SCAN_GUIDE_STEPS = [
@@ -182,7 +314,7 @@ export const SCAN_GUIDE_STEPS = [
   {
     step: 3,
     title: 'Start scan & hold steady',
-    body: 'Tap Start scan. When the frame glows green, stay still until analysis finishes.',
+    body: 'Tap Start scan. When the frame glows green, stay still until you see Analyzing. The circle may disappear, but keep holding still until you see Analyzing.',
   },
 ] as const;
 

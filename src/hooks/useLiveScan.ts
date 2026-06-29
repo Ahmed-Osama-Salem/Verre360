@@ -15,6 +15,11 @@ const INITIAL_DETAIL: LiveScanDetail = {
   lidFound: false,
   lidCentered: false,
   cardSide: null,
+  steady: true,
+  previewWidth: 0,
+  previewHeight: 0,
+  cardLongEdgePx: 0,
+  effectiveLidDiameterPx: 0,
 };
 
 type UseLiveScanOptions = {

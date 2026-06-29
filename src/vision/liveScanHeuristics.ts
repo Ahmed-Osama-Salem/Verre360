@@ -20,7 +20,7 @@ export type LiveHeuristicResult = {
 const CARD_ASPECT = 1.585;
 const CARD_ASPECT_TOLERANCE = 0.12;
 const ROI_RATIO = 0.7;
-const NUM_RAYS = 24;
+const NUM_RAYS = 32;
 const RAY_STEP = 2;
 const MIN_RAY_EDGES_LOW_CONTRAST = 5;
 
@@ -80,19 +80,29 @@ function detectLid(
   bytes: Uint8Array,
   width: number,
   height: number,
-): { found: boolean; centered: boolean; diameterPx: number } {
+): {
+  found: boolean;
+  centered: boolean;
+  diameterPx: number;
+  centerOffsetRatio: number;
+} {
   'worklet';
 
   const roiSide = Math.round(Math.min(width, height) * ROI_RATIO);
   if (roiSide < 40) {
-    return { found: false, centered: false, diameterPx: 0 };
+    return { found: false, centered: false, diameterPx: 0, centerOffsetRatio: 0 };
   }
   const startX = Math.round((width - roiSide) / 2);
   const startY = Math.round((height - roiSide) / 2);
   const centerX = roiSide / 2;
   const centerY = roiSide / 2;
   const rimSearchMin = Math.max(8, Math.round(roiSide * 0.28));
-  const rimSearchMax = Math.round(roiSide * 0.46);
+  // Reach farther out so a large lid (J = 100 mm) whose rim sits past the old
+  // 0.46 ceiling is still detected live instead of silently dropping out (which
+  // left the user with no guidance). Stays within the frame: ROI center + this
+  // radius ≈ 0.92×frame width. Normal lids find their rim well before here, so
+  // detection of smaller lids is unchanged.
+  const rimSearchMax = Math.round(roiSide * 0.6);
   const bandRadius = roiSide * 0.32;
 
   const centerSamples: number[] = [];
@@ -140,9 +150,15 @@ function detectLid(
   const bandSpread = medianOf(
     bandLumas.map((value) => Math.abs(value - lidSurfaceLuma)),
   );
-  const escapeThreshold = Math.max(3, bandSpread * 1.2 + 2);
-  const minGrad = 2;
+  const flatScene = bandSpread < 8 || centerVar < 30;
+  const escapeThreshold = flatScene
+    ? Math.max(1.5, bandSpread * 0.75 + 0.5)
+    : Math.max(3, bandSpread * 1.2 + 2);
+  const minGrad = flatScene ? 1.5 : 2;
   const edgeRadii: number[] = [];
+  let hitSumX = 0;
+  let hitSumY = 0;
+  let hitCount = 0;
 
   for (let i = 0; i < NUM_RAYS; i++) {
     const angle = (i / NUM_RAYS) * Math.PI * 2;
@@ -196,18 +212,25 @@ function detectLid(
 
     if (bestR > 0) {
       edgeRadii.push(bestR);
+      hitSumX += centerX + cos * bestR;
+      hitSumY += centerY + sin * bestR;
+      hitCount += 1;
     }
   }
 
-  const minEdges = labeledCenter ? 4 : MIN_RAY_EDGES_LOW_CONTRAST;
+  const minEdges = labeledCenter
+    ? 4
+    : flatScene
+      ? 4
+      : MIN_RAY_EDGES_LOW_CONTRAST;
   if (edgeRadii.length < minEdges) {
-    return { found: false, centered: false, diameterPx: 0 };
+    return { found: false, centered: false, diameterPx: 0, centerOffsetRatio: 0 };
   }
 
   const medianRadius = medianOf(edgeRadii);
   const minRadius = roiSide * 0.14;
   if (medianRadius < minRadius) {
-    return { found: false, centered: false, diameterPx: 0 };
+    return { found: false, centered: false, diameterPx: 0, centerOffsetRatio: 0 };
   }
 
   const tolerance = Math.max(4, medianRadius * (labeledCenter ? 0.28 : 0.24));
@@ -219,18 +242,28 @@ function detectLid(
   }
   const agreeRatio = agreeing / edgeRadii.length;
 
-  const foundThreshold = labeledCenter ? 0.32 : 0.34;
-  const centeredThreshold = labeledCenter ? 0.4 : 0.42;
+  const foundThreshold = labeledCenter ? 0.32 : flatScene ? 0.3 : 0.34;
+  const centeredThreshold = labeledCenter ? 0.4 : flatScene ? 0.38 : 0.42;
   const found = agreeRatio >= foundThreshold;
   const centered =
     found &&
     agreeRatio >= centeredThreshold &&
     medianRadius >= roiSide * 0.18;
 
+  const halfRoi = roiSide / 2;
+  const centerOffsetRatio =
+    found && hitCount > 0 && halfRoi > 0
+      ? Math.hypot(
+          hitSumX / hitCount - centerX,
+          hitSumY / hitCount - centerY,
+        ) / halfRoi
+      : 0;
+
   return {
     found,
     centered,
     diameterPx: medianRadius * 2,
+    centerOffsetRatio,
   };
 }
 

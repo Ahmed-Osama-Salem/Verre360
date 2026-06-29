@@ -56,10 +56,22 @@ export const CAPTURE_CALIBRATION = {
  */
 export const LID_MEASUREMENT_CORRECTION = {
   enabled: true,
-  // Least-squares fit from card-calibrated samples (45/65/90/100/110 mm):
-  //   trueMm = 0.9024 * measuredMm + 2.24   (residuals ≈ ±3 mm, per-lid height)
-  slope: 0.9024,
-  intercept: 2.24,
+  // Re-fit (iPhone 16PM) for high-contrast white-surface reads. E/I/H on dark
+  // surfaces also use this shrink; medium/large lids skip shrink when rim < 90.
+  slope: 0.9376,
+  intercept: 0.48,
+  /** B/J band (raw ≥ 82 mm) — height parallax is milder on very large reads. */
+  largeLidRawMmMin: 82,
+  largeLidSlope: 0.968,
+  /** A/C/D band — raw ≥ this uses medium parallax + standard correction class. */
+  mediumLidRawMmMin: 60,
+  mediumLidSlope: 0.952,
+  smallLidParallaxRawMaxMm: 58,
+  /** Over-read damping — used by fine correction, not per-size bands. */
+  minOverreadMm: 4,
+  maxOverreadMm: 12,
+  /** Max allowed contour over-read vs class centroid on dark scenes (mm). */
+  darkContourMaxOverreadMm: 8,
 } as const;
 
 /**
@@ -115,6 +127,13 @@ export const LIVE_SCAN = {
   /** Min ms between live frames shipped to the JS detector. */
   frameIntervalMs: 500,
   /**
+   * Steadiness: fraction the live lid diameter may change between consecutive
+   * detections before we consider the camera to be moving. Two consecutive
+   * over-threshold jumps trigger a "hold still" hint (motion blur otherwise
+   * looks like a random reject). Lenient on purpose to avoid false nags.
+   */
+  steadyMaxDelta: 0.18,
+  /**
    * Hard cap on the longest edge processed live. The camera ignores small
    * targetResolution hints and may deliver full-res (1080p+) YUV frames; we
    * subsample the Y-plane down to this in the worklet so the per-frame buffer
@@ -144,12 +163,53 @@ export const LIVE_SCAN = {
  */
 export const SCAN_SESSION = {
   /** Wait before first background probe so the user can settle framing. */
-  probeStartDelayMs: 1800,
+  probeStartDelayMs: 1200,
+  /** Shorter delay when live preview already sees card + lid at scan start. */
+  probeStartDelayMsReady: 450,
   /** Min ms between background probe captures during an active scan. */
-  probeIntervalMs: 2500,
+  probeIntervalMs: 1000,
+  /** Faster probe cadence once live sees card + lid but probe not yet accepted. */
+  probeIntervalMsAccelerated: 750,
+  /** Elapsed scan ms before switching to accelerated probe interval. */
+  probeAccelerateAfterMs: 2500,
   /** Max probe shots before ready (avoids runaway captures). */
   maxProbeShots: 10,
   /** Rapid captures when live status hits ready. */
   burstCount: 3,
-  burstGapMs: 350,
+  burstGapMs: 260,
+  /**
+   * Extra captures taken when the first burst lands on an ambiguous or
+   * low-confidence size (e.g. between two catalog sizes 5 mm apart). The session
+   * re-aggregates with these added shots before resolving, trading ~1s for a
+   * more reliable nearest-size match.
+   */
+  confirmBurstCount: 3,
+  /**
+   * "Blind" probing: when the live Y-plane heuristic never locks (dark or large
+   * lids it can't see), start capturing probes anyway after this delay. The
+   * full OpenCV capture pipeline is far stronger than the live detector and
+   * often measures lids the preview misses — this prevents silent timeouts.
+   */
+  blindProbeStartDelayMs: 3000,
+  /** Min spacing between blind probes (slower cadence than guided probes). */
+  blindProbeIntervalMs: 2400,
+} as const;
+
+/** Live lid-guide overlay — hybrid live circle + OpenCV probe snap. */
+export const SCAN_ALIGNMENT = {
+  /** Tooltip / stroke turns "good" green. */
+  goodFitPercent: 85,
+  /** Auto-capture requires alignment at or above this while steady (high contrast). */
+  captureFitPercent: 88,
+  /** Dark-surface / low rim contrast — live cap aligns with this threshold. */
+  captureFitPercentLowContrast: 72,
+  /** ms after a validated probe before burst capture fires. */
+  stableHoldMs: 280,
+  /** Live-only alignment is capped below probe scores. */
+  liveFitCap: 80,
+  /** Probe/live radius ratio must stay within this band to auto-capture. */
+  liveProbeRadiusMinRatio: 0.85,
+  liveProbeRadiusMaxRatio: 1.15,
+  /** Cap OpenCV contour to live fill × this on dark scenes. */
+  liveDiameterHintMaxScale: 1.08,
 } as const;

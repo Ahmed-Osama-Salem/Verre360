@@ -2,7 +2,7 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import Home from '../Screens/Home';
-import CameraScan from '../Screens/CameraScan';
+import ScanFlowStack from './ScanFlowStack';
 import Orders from '../Screens/Orders';
 import Shop from '../Screens/Shop';
 import Account from '../Screens/Account';
@@ -26,7 +26,7 @@ const MainTabs = () => {
     >
       <Tab.Screen name="Home" component={Home} />
       <Tab.Screen name="Orders" component={Orders} />
-      <Tab.Screen name="Scan" component={CameraScan} />
+      <Tab.Screen name="Scan" component={ScanFlowStack} />
       <Tab.Screen name="Shop" component={Shop} />
       <Tab.Screen name="Account" component={Account} />
     </Tab.Navigator>

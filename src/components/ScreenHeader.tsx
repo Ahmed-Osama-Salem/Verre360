@@ -1,5 +1,5 @@
 import React, { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { ms, s } from '../theme/scale';
@@ -10,9 +10,10 @@ type ScreenHeaderProps = {
   onBack?: () => void;
   right?: ReactNode;
   style?: ViewStyle;
+  titleStyle?: TextStyle;
 };
 
-const ScreenHeader = ({ title, onBack, right, style }: ScreenHeaderProps) => {
+const ScreenHeader = ({ title, onBack, right, style, titleStyle }: ScreenHeaderProps) => {
   if (onBack) {
     return (
       <View style={[styles.row, style]}>
@@ -21,11 +22,15 @@ const ScreenHeader = ({ title, onBack, right, style }: ScreenHeaderProps) => {
           style={styles.backButton}
           accessibilityRole="button"
           accessibilityLabel="Go back"
-          hitSlop={12}
+          hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
         >
-          <Text style={styles.backIcon}>←</Text>
+          <Text style={styles.backChevron}>‹</Text>
+          <Text style={styles.backLabel}>Back</Text>
         </Pressable>
-        <Text style={[styles.centeredTitle, screenStyles.screenTitle]} numberOfLines={1}>
+        <Text
+          style={[styles.centeredTitle, screenStyles.screenTitle, titleStyle]}
+          numberOfLines={1}
+        >
           {title}
         </Text>
         <View style={styles.sideSpacer}>{right}</View>
@@ -70,24 +75,32 @@ const styles = StyleSheet.create({
     marginLeft: ms(12),
   },
   backButton: {
-    width: ms(40),
-    height: ms(40),
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: ms(2),
+    minHeight: ms(40),
+    paddingHorizontal: ms(10),
+    paddingVertical: ms(6),
     borderRadius: ms(20),
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: colors.primaryLight,
+    backgroundColor: colors.primaryMuted,
     marginRight: ms(8),
   },
-  backIcon: {
+  backChevron: {
+    fontFamily: fonts.regular,
+    fontSize: ms(24),
+    lineHeight: ms(28),
+    marginTop: -ms(2),
+    color: colors.primaryDark,
+  },
+  backLabel: {
     fontFamily: fonts.semiBold,
-    fontSize: ms(22),
-    color: colors.text,
-    lineHeight: ms(26),
+    fontSize: ms(15),
+    color: colors.primaryDark,
   },
   sideSpacer: {
-    width: ms(40),
+    minWidth: ms(72),
     alignItems: 'flex-end',
   },
 });

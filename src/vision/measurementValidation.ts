@@ -2,8 +2,13 @@ import {
   distanceForCandidate,
   effectiveMeasuredForEntry,
 } from '../catalog/lidMatching';
+import {
+  CORRECTION_POOL_ENTRIES,
+  scoreCorrectionPools,
+} from '../catalog/correctionPoolScoring';
 import { THIN_LINE_LID_CATALOG } from '../catalog/thinLineLids';
 import { CAPTURE_CALIBRATION } from './captureCalibration';
+import type { MeasurementClass } from './measurement/estimateMeasurementClass';
 import type { LidSizeCode } from '../catalog/thinLineLids';
 
 export type MeasurementDeltaStatus = 'pass' | 'warn' | 'fail' | 'none';
@@ -38,8 +43,15 @@ export function getDynamicLiveFillBands(): LiveFillBands {
   };
 }
 
+export type ClosestLidMatchOptions = {
+  measurementClass?: MeasurementClass;
+  rimContrastLuma?: number;
+  usePoolTiebreak?: boolean;
+};
+
 export function getClosestLidMatch(
   measuredMm: number | undefined,
+  options?: ClosestLidMatchOptions,
 ): ClosestLidMatch | null {
   if (measuredMm == null || !Number.isFinite(measuredMm)) {
     return null;
@@ -60,7 +72,7 @@ export function getClosestLidMatch(
     return null;
   }
 
-  const best = sorted[0];
+  let best = sorted[0];
   const second = sorted[1];
   const confidence: ClosestLidMatch['confidence'] =
     best.absDeltaMm <= 1.5
@@ -69,8 +81,40 @@ export function getClosestLidMatch(
         ? 'medium'
         : 'low';
 
-  const ambiguous =
+  let ambiguous =
     second != null && second.absDeltaMm - best.absDeltaMm <= 1;
+
+  if (
+    ambiguous &&
+    options?.usePoolTiebreak &&
+    options.measurementClass != null
+  ) {
+    const pools = scoreCorrectionPools({
+      correctedMm: measuredMm,
+      measurementClass: options.measurementClass,
+      rimContrastLuma: options.rimContrastLuma,
+    });
+    const tied = sorted.filter(
+      entry => entry.absDeltaMm - sorted[0].absDeltaMm <= 1,
+    );
+    let bestTied = tied[0];
+    let bestCombined = -Infinity;
+    for (const entry of tied) {
+      const poolBoost = pools
+        .filter(pool =>
+          CORRECTION_POOL_ENTRIES[pool.poolId].includes(entry.sizeCode),
+        )
+        .reduce((max, pool) => Math.max(max, pool.score), 0);
+      const fitScore = 1 / (1 + entry.absDeltaMm);
+      const combined = fitScore * 0.78 + poolBoost * 0.22;
+      if (combined > bestCombined) {
+        bestCombined = combined;
+        bestTied = entry;
+      }
+    }
+    best = bestTied;
+    ambiguous = tied.length > 1;
+  }
 
   const message = ambiguous
     ? 'Ambiguous between nearby sizes — capture one more scan.'

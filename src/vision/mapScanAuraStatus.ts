@@ -9,6 +9,7 @@ type MapScanAuraStatusArgs = {
   isAnalyzing: boolean;
   captureFlash: boolean;
   captureValidated?: boolean;
+  isCapturing?: boolean;
 };
 
 export function mapScanAuraStatus({
@@ -19,6 +20,7 @@ export function mapScanAuraStatus({
   isAnalyzing,
   captureFlash,
   captureValidated = false,
+  isCapturing = false,
 }: MapScanAuraStatusArgs): ScanAuraStatus {
   if (isAnalyzing) {
     return 'analyzing';
@@ -29,10 +31,10 @@ export function mapScanAuraStatus({
   if (isActivating) {
     return 'activating';
   }
-  if (!scanActive) {
+  if (!scanActive && !isCapturing) {
     return 'idle';
   }
-  if (captureValidated && detail.cardFound && detail.lidFound) {
+  if ((captureValidated || isCapturing) && (detail.cardFound && detail.lidFound || isCapturing)) {
     return 'ready';
   }
   if (liveStatus === 'ready') {
@@ -57,6 +59,7 @@ export function isScanAuraEnabled(args: {
   scanActive: boolean;
   isActivating: boolean;
   isAnalyzing: boolean;
+  isCapturing?: boolean;
   captureFlash: boolean;
 }): boolean {
   return (
@@ -65,6 +68,7 @@ export function isScanAuraEnabled(args: {
     (args.scanActive ||
       args.isActivating ||
       args.isAnalyzing ||
+      args.isCapturing === true ||
       args.captureFlash)
   );
 }

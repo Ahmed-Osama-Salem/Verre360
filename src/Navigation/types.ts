@@ -1,4 +1,6 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
+import type { ProductBarcodeLookupResult } from '../api/productBarcodeLookup';
+import type { ProductScanSession } from '../types/productScanSession';
 import type { CircleScanResult } from '../vision/circleAnalyzer';
 
 export type MainTabParamList = {
@@ -9,11 +11,24 @@ export type MainTabParamList = {
   Account: undefined;
 };
 
+export type ScanFlowParamList = {
+  BarcodeHub: undefined;
+  BarcodeScan: undefined;
+  BarcodeManualEntry: undefined;
+  ProductConfirm: ProductBarcodeLookupResult;
+  CameraScan:
+    | {
+        productSession?: ProductScanSession;
+      }
+    | undefined;
+};
+
 export type AppStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   ScanResult: {
     filePath: string;
     result: CircleScanResult;
+    productSession?: ProductScanSession;
   };
   DesignLid: {
     matchedProductId: string;

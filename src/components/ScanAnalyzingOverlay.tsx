@@ -24,6 +24,14 @@ const STEPS = [
 type ScanAnalyzingOverlayProps = {
   /** Extra space above the home indicator. */
   bottomInset?: number;
+  /**
+   * When provided, shows this single live step instead of cycling the generic
+   * STEPS — lets the caller surface the real pipeline phase (capturing,
+   * matching, …) as it happens.
+   */
+  label?: string;
+  /** Tighter layout for rendering inside the guide frame. */
+  compact?: boolean;
 };
 
 function BreathingRing() {
@@ -68,11 +76,17 @@ function BreathingRing() {
 
 const ScanAnalyzingOverlay = ({
   bottomInset = 0,
+  label,
+  compact = false,
 }: ScanAnalyzingOverlayProps) => {
+  const usesLiveLabel = label != null;
   const [stepIndex, setStepIndex] = useState(0);
   const labelOpacity = useSharedValue(1);
 
   useEffect(() => {
+    if (usesLiveLabel) {
+      return;
+    }
     const interval = setInterval(() => {
       labelOpacity.value = withSequence(
         withTiming(0, { duration: 200 }),
@@ -81,18 +95,31 @@ const ScanAnalyzingOverlay = ({
       setStepIndex(current => (current + 1) % STEPS.length);
     }, 2600);
     return () => clearInterval(interval);
-  }, [labelOpacity]);
+  }, [labelOpacity, usesLiveLabel]);
+
+  // Fade the live label in whenever it changes so phase transitions feel smooth.
+  useEffect(() => {
+    if (!usesLiveLabel) {
+      return;
+    }
+    labelOpacity.value = withSequence(
+      withTiming(0, { duration: 160 }),
+      withTiming(1, { duration: 280 }),
+    );
+  }, [label, labelOpacity, usesLiveLabel]);
 
   const stepStyle = useAnimatedStyle(() => ({
     opacity: labelOpacity.value,
   }));
 
   return (
-    <View style={[styles.stack, { paddingBottom: bottomInset }]}>
-      <Text style={styles.headline}>Analyzing your scan</Text>
+    <View style={[styles.stack, compact && styles.stackCompact]}>
+      <Text style={compact ? styles.headlineCompact : styles.headline}>
+        {compact ? 'Analyzing' : 'Analyzing your scan'}
+      </Text>
       <BreathingRing />
       <Animated.Text style={[styles.step, stepStyle]}>
-        {STEPS[stepIndex]}
+        {usesLiveLabel ? label : STEPS[stepIndex]}
       </Animated.Text>
     </View>
   );
@@ -106,6 +133,9 @@ const styles = StyleSheet.create({
     gap: ms(12),
     width: '100%',
   },
+  stackCompact: {
+    gap: ms(10),
+  },
   headline: {
     fontFamily: fonts.medium,
     fontSize: ms(13),
@@ -113,6 +143,13 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
     textAlign: 'center',
     paddingHorizontal: ms(24),
+  },
+  headlineCompact: {
+    fontFamily: fonts.semiBold,
+    fontSize: ms(16),
+    color: 'rgba(255, 255, 255, 0.96)',
+    letterSpacing: 0.2,
+    textAlign: 'center',
   },
   ringOuter: {
     width: RING_SIZE,

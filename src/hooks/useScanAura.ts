@@ -9,7 +9,7 @@ import {
   type SharedValue,
 } from 'react-native-reanimated';
 
-export const SCAN_ACTIVATING_MS = 700;
+export const SCAN_ACTIVATING_MS = 450;
 
 export type ScanAuraStatus =
   | 'idle'

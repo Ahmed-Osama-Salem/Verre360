@@ -1,6 +1,6 @@
 import { createSynchronizable, scheduleOnRN } from 'react-native-worklets';
 import type { Frame } from 'react-native-vision-camera';
-import { LIVE_SCAN } from './captureCalibration';
+import { SCAN_PERF } from './scanPerfProfile';
 import { runLiveHeuristics } from './liveScanHeuristics';
 import { applyLiveDetection } from './liveScanBridge';
 
@@ -43,7 +43,7 @@ function extractGrayBuffer(frame: Frame): {
 
   const stride = Math.max(
     1,
-    Math.ceil(Math.max(width, height) / LIVE_SCAN.maxProcessDim),
+    Math.ceil(Math.max(width, height) / SCAN_PERF.liveMaxProcessDim),
   );
   const outW = Math.floor(width / stride);
   const outH = Math.floor(height / stride);
@@ -73,7 +73,7 @@ export function liveScanOnFrame(frame: Frame): void {
 
     const nowMs = Date.now();
     const lastMs = lastProcessedAtMs.getBlocking();
-    if (nowMs - lastMs < LIVE_SCAN.frameIntervalMs) {
+    if (nowMs - lastMs < SCAN_PERF.liveFrameIntervalMs) {
       return;
     }
     lastProcessedAtMs.setBlocking(nowMs);

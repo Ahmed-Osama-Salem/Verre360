@@ -21,4 +21,7 @@ export const scanHaptics = {
   capture(): void {
     ReactNativeHapticFeedback.trigger('impactLight', options);
   },
+  goodFit(): void {
+    ReactNativeHapticFeedback.trigger('impactMedium', options);
+  },
 };

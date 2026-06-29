@@ -95,6 +95,7 @@ export function logFinalScanMeasurement(args: {
   matchedSizeCode?: string | null;
   matchedNominalMm?: number | null;
   confidence?: string | null;
+  rimContrastLuma?: number | null;
   sampleDiametersMm?: number[];
   skipReasons?: string[];
 }): void {
@@ -107,6 +108,7 @@ export function logFinalScanMeasurement(args: {
     matchedSizeCode,
     matchedNominalMm,
     confidence,
+    rimContrastLuma,
     sampleDiametersMm,
     skipReasons,
   } = args;
@@ -137,6 +139,7 @@ export function logFinalScanMeasurement(args: {
     matchedSizeCode != null ? `match=${matchedSizeCode}` : null,
     matchedNominalMm != null ? `nominal=${matchedNominalMm}mm` : null,
     confidence != null ? `confidence=${confidence}` : null,
+    rimContrastLuma != null ? `rimContrast=${rimContrastLuma.toFixed(1)}` : null,
     sampleDiametersMm?.length
       ? `samples_mm=[${sampleDiametersMm.map(d => d.toFixed(1)).join(', ')}]`
       : null,

@@ -31,20 +31,23 @@ type Navigation = CompositeNavigationProp<
 const HOW_IT_WORKS_STEPS = [
   {
     step: '1',
-    title: 'Scan your lid',
-    description: SCAN_GUIDE_COPY.homeScanStep,
+    title: SCAN_GUIDE_COPY.homeStep1Title,
+    description: SCAN_GUIDE_COPY.homeStep1Body,
   },
   {
     step: '2',
-    title: 'We find your fit',
-    description:
-      'Verre 360 identifies the right replacement fit behind the scenes.',
+    title: SCAN_GUIDE_COPY.homeStep2Title,
+    description: SCAN_GUIDE_COPY.homeStep2Body,
   },
   {
     step: '3',
-    title: 'Design your lid',
-    description:
-      'Choose finish and color, then continue to order your custom replacement.',
+    title: SCAN_GUIDE_COPY.homeStep3Title,
+    description: SCAN_GUIDE_COPY.homeStep3Body,
+  },
+  {
+    step: '4',
+    title: SCAN_GUIDE_COPY.homeStep4Title,
+    description: SCAN_GUIDE_COPY.homeStep4Body,
   },
 ] as const;
 
@@ -96,8 +99,7 @@ const Home = () => {
           />
           <Text style={styles.heroTitle}>Find your perfect lid</Text>
           <Text style={styles.heroSubtitle}>
-            Scan your lid, we find the fit, then you design your custom thin-line
-            replacement.
+            {SCAN_GUIDE_COPY.homeHeroSubtitle}
           </Text>
           <TouchableOpacity
             style={screenStyles.primaryButton}
@@ -120,9 +122,9 @@ const Home = () => {
         </View>
 
         <Text style={screenStyles.sectionEyebrow}>How it works</Text>
-        <Text style={styles.sectionTitle}>Three simple steps</Text>
+        <Text style={styles.sectionTitle}>Four simple steps</Text>
         <Text style={styles.sectionSubtitle}>
-          From scan to a custom replacement lid in under a minute.
+          From barcode to a custom replacement lid in under a minute.
         </Text>
 
         <View style={styles.stepsList}>
@@ -142,8 +144,8 @@ const Home = () => {
         <View style={[screenStyles.card, styles.footerCard]}>
           <Text style={styles.footerTitle}>Sustainable replacement lids</Text>
           <Text style={styles.footerText}>
-            Scan first — we match your jar, then you design the lid. No measuring
-            tape required.
+            Scan or enter your jar’s barcode first — we match your jar, then you
+            design the lid. No measuring tape required.
           </Text>
           <TouchableOpacity
             style={screenStyles.outlineButton}

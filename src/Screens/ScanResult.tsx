@@ -6,7 +6,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ScreenHeader from '../components/ScreenHeader';
 import ScanLidOverlay from '../components/ScanLidOverlay';
 import { getLidRecommendation } from '../catalog/lidCatalog';
+import { registerBarcodeInInventory } from '../api/barcodeInventoryApi';
 import {
   buildCustomerScanSummaryRows,
   computeMatchPercent,
@@ -33,7 +34,7 @@ const ScanResult = () => {
   const navigation = useNavigation<Navigation>();
   const route = useRoute<ScanResultRoute>();
   const insets = useSafeAreaInsets();
-  const { filePath, result } = route.params;
+  const { filePath, result, productSession } = route.params;
   const imageUri = filePath.startsWith('file://')
     ? filePath
     : `file://${filePath}`;
@@ -67,6 +68,60 @@ const ScanResult = () => {
   const scanOverlay = result.scanOverlay ?? result.contourDebug;
   const showLidOverlay = scanOverlay != null;
 
+  const registerStartedRef = useRef(false);
+
+  const productDisplayName = useMemo(() => {
+    if (productSession == null) {
+      return null;
+    }
+    if (productSession.openFoodFacts?.productName) {
+      return productSession.openFoodFacts.productName;
+    }
+    if (productSession.inventoryProductName) {
+      return productSession.inventoryProductName;
+    }
+    return productSession.barcode;
+  }, [productSession]);
+
+  const productImageUrl = productSession?.openFoodFacts?.imageUrl ?? null;
+
+  const sizeMismatch =
+    success &&
+    recommendation != null &&
+    productSession?.expectedSizeCode != null &&
+    productSession.expectedSizeCode !== recommendation.sizeCode;
+
+  useEffect(() => {
+    if (
+      registerStartedRef.current ||
+      !success ||
+      recommendation == null ||
+      productSession == null ||
+      productSession.inventoryFound === true
+    ) {
+      return;
+    }
+
+    registerStartedRef.current = true;
+    const brand =
+      productSession.openFoodFacts?.brands ??
+      productSession.inventoryBrand ??
+      '';
+    const productName =
+      productSession.openFoodFacts?.productName ??
+      productSession.inventoryProductName ??
+      '';
+
+    void registerBarcodeInInventory({
+      barcode: productSession.barcode,
+      sizeCode: recommendation.sizeCode,
+      brand: brand || undefined,
+      productName: productName || undefined,
+    }).then(() => {
+      // Silent — barcode registration is internal only.
+    });
+  }, [success, recommendation, productSession]);
+
   const goToDesign = () => {
     if (recommendation == null) {
       return;
@@ -94,6 +149,7 @@ const ScanResult = () => {
           { paddingBottom: insets.bottom + ms(32) },
         ]}
       >
+
         {success && recommendation != null && matchPercent != null ? (
           <View style={styles.successCard}>
             {matchPercent != null ? (
@@ -166,6 +222,56 @@ const ScanResult = () => {
             </TouchableOpacity>
           </View>
         )}
+
+        {productSession != null && productDisplayName != null ? (
+          <View style={styles.productCard}>
+            <Text style={screenStyles.sectionEyebrow}>
+              {SCAN_GUIDE_COPY.resultProductEyebrow}
+            </Text>
+            {productImageUrl ? (
+              <View style={styles.productImageFrame}>
+                <Image
+                  source={{ uri: productImageUrl }}
+                  style={styles.productImage}
+                  resizeMode="contain"
+                />
+              </View>
+            ) : null}
+            <Text style={styles.productTitle}>{productDisplayName}</Text>
+            {productSession.openFoodFacts?.brands ? (
+              <Text style={styles.productBrand}>
+                {productSession.openFoodFacts.brands}
+              </Text>
+            ) : null}
+            {productSession.expectedSizeCode &&
+            productSession.inventoryBrand &&
+            productSession.inventoryProductName ? (
+              <Text style={styles.productInventoryLine}>
+                {SCAN_GUIDE_COPY.resultInventoryLine(
+                  productSession.expectedSizeCode,
+                  productSession.inventoryBrand,
+                  productSession.inventoryProductName,
+                )}
+              </Text>
+            ) : null}
+            {sizeMismatch && recommendation != null ? (
+              <Text style={styles.sizeComparisonLine}>
+                {SCAN_GUIDE_COPY.resultSizeMismatch(
+                  productSession.expectedSizeCode!,
+                  recommendation.sizeCode,
+                )}
+              </Text>
+            ) : productSession.flowMode === 'validation' &&
+              success &&
+              recommendation != null &&
+              productSession.expectedSizeCode != null &&
+              !sizeMismatch ? (
+              <Text style={styles.sizeMatchLine}>
+                {SCAN_GUIDE_COPY.resultSizeMatch(recommendation.sizeCode)}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
 
         <View style={styles.scanSection}>
           <Text style={screenStyles.sectionEyebrow}>Your scan</Text>
@@ -407,5 +513,48 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: ms(15),
     color: colors.primaryDark,
+  },
+  productCard: {
+    ...screenStyles.card,
+    gap: ms(8),
+  },
+  productImageFrame: {
+    borderRadius: ms(12),
+    overflow: 'hidden',
+    backgroundColor: colors.surfaceMuted,
+    marginTop: ms(4),
+    marginBottom: ms(4),
+  },
+  productImage: {
+    width: '100%',
+    height: mvs(140),
+  },
+  productTitle: {
+    fontFamily: fonts.semiBold,
+    fontSize: ms(18),
+    color: colors.text,
+  },
+  productBrand: {
+    fontFamily: fonts.regular,
+    fontSize: ms(14),
+    color: colors.textSecondary,
+  },
+  productInventoryLine: {
+    fontFamily: fonts.medium,
+    fontSize: ms(13),
+    color: colors.primaryDark,
+    marginTop: ms(4),
+  },
+  sizeComparisonLine: {
+    fontFamily: fonts.medium,
+    fontSize: ms(13),
+    color: colors.warning,
+    marginTop: ms(6),
+  },
+  sizeMatchLine: {
+    fontFamily: fonts.medium,
+    fontSize: ms(13),
+    color: colors.primaryDark,
+    marginTop: ms(6),
   },
 });
