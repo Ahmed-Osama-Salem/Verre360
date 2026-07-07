@@ -13,6 +13,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ScreenHeader from '../components/ScreenHeader';
 import ScanLidOverlay from '../components/ScanLidOverlay';
+import ScanDebugCopyPanel from '../components/ScanDebugCopyPanel';
 import { getLidRecommendation } from '../catalog/lidCatalog';
 import { registerBarcodeInInventory } from '../api/barcodeInventoryApi';
 import {
@@ -34,7 +35,7 @@ const ScanResult = () => {
   const navigation = useNavigation<Navigation>();
   const route = useRoute<ScanResultRoute>();
   const insets = useSafeAreaInsets();
-  const { filePath, result, productSession } = route.params;
+  const { filePath, result, productSession, debugLog } = route.params;
   const imageUri = filePath.startsWith('file://')
     ? filePath
     : `file://${filePath}`;
@@ -141,6 +142,12 @@ const ScanResult = () => {
         onBack={() => navigation.goBack()}
         style={{ paddingTop: insets.top + ms(8), marginBottom: ms(12) }}
       />
+
+      {debugLog != null && debugLog.length > 0 ? (
+        <View style={styles.debugLogTop}>
+          <ScanDebugCopyPanel debugLog={debugLog} />
+        </View>
+      ) : null}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -332,6 +339,10 @@ const ScanResult = () => {
 export default ScanResult;
 
 const styles = StyleSheet.create({
+  debugLogTop: {
+    paddingHorizontal: SCREEN_HORIZONTAL_PADDING,
+    marginBottom: ms(12),
+  },
   scrollContent: {
     paddingHorizontal: SCREEN_HORIZONTAL_PADDING,
     gap: ms(22),

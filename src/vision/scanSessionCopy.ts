@@ -2,11 +2,88 @@ import { SCAN_GUIDE_COPY } from '../copy/scanGuideCopy';
 import type { ScanAuraStatus } from '../hooks/useScanAura';
 import type { ScanSampleRecord } from './scanSessionAggregator';
 import { getLiveScanMessage, type LiveScanStatus } from './liveScanStatus';
+import type { DistanceGuidanceState } from './scanCaptureReadiness';
+import type {
+  VerificationReason,
+  VerifyScanSessionResult,
+} from './scanSessionVerification';
 
 export type ScanToastCopy = {
   title: string;
   message: string;
 };
+
+export type VerificationRescanCategory =
+  | 'lowContrast'
+  | 'phoneTilt'
+  | 'largeSpread'
+  | 'probeMismatch'
+  | 'mixedVotes'
+  | 'tilt'
+  | 'default';
+
+export type ScanRescanModalCopy = {
+  title: string;
+  subtitle: string;
+  steps: readonly string[];
+  category: VerificationRescanCategory;
+};
+
+function copyBlockForCategory(
+  category: VerificationRescanCategory,
+): Pick<ScanRescanModalCopy, 'title' | 'subtitle' | 'steps'> {
+  switch (category) {
+    case 'lowContrast':
+      return SCAN_GUIDE_COPY.verificationRescanLowContrast;
+    case 'phoneTilt':
+      return SCAN_GUIDE_COPY.verificationRescanPhoneTilt;
+    case 'largeSpread':
+      return SCAN_GUIDE_COPY.verificationRescanLargeSpread;
+    case 'probeMismatch':
+      return SCAN_GUIDE_COPY.verificationRescanProbeMismatch;
+    case 'mixedVotes':
+      return SCAN_GUIDE_COPY.verificationRescanMixedVotes;
+    case 'tilt':
+      return SCAN_GUIDE_COPY.verificationRescanTilt;
+    default:
+      return SCAN_GUIDE_COPY.verificationRescanDefault;
+  }
+}
+
+/** Map verification reasons to the most actionable rescan guidance. */
+export function getVerificationRescanCategory(
+  reasons: readonly VerificationReason[],
+): VerificationRescanCategory {
+  if (reasons.includes('LowContrast')) {
+    return 'lowContrast';
+  }
+  if (reasons.includes('PhoneTilt')) {
+    return 'phoneTilt';
+  }
+  if (reasons.includes('LargeSpread')) {
+    return 'largeSpread';
+  }
+  if (reasons.includes('ProbeMismatch')) {
+    return 'probeMismatch';
+  }
+  if (reasons.includes('NeighborSplit') || reasons.includes('WeakConsensus')) {
+    return 'mixedVotes';
+  }
+  if (reasons.includes('Tilt')) {
+    return 'tilt';
+  }
+  return 'default';
+}
+
+export function getVerificationRescanModalCopy(
+  verification: VerifyScanSessionResult,
+): ScanRescanModalCopy {
+  const category = getVerificationRescanCategory(verification.reasons);
+  return {
+    category,
+    ...copyBlockForCategory(category),
+  };
+}
 
 type ScanSessionCopyArgs = {
   auraStatus: ScanAuraStatus;
@@ -28,6 +105,8 @@ type ScanBannerArgs = {
   captureValidated: boolean;
   /** Live preview sees both objects — used for verifying banner. */
   bothDetectedLive: boolean;
+  /** False when accelerometer says phone is tilted toward the user. */
+  phoneParallel?: boolean;
   /** Set when a probe photo fails — distance/placement nudge for the user. */
   captureGuidance?: string | null;
   /** False when the camera is moving — prompt the user to hold still. */
@@ -36,6 +115,10 @@ type ScanBannerArgs = {
   fitStable?: boolean;
   /** Probe passed — frozen circle + hold-still banner until analyzing. */
   isLockedCapturing?: boolean;
+  /** Waiting for burst after probe — show hold-still, not capturing yet. */
+  isHoldWaitingForBurst?: boolean;
+  /** Live distance guidance for banner text. */
+  distanceState?: DistanceGuidanceState;
 };
 
 /** Top Siri-style banner during an active scan session. */
@@ -51,14 +134,20 @@ export function getScanBannerMessage({
   bothDetectedLive,
   captureGuidance,
   steady = true,
+  phoneParallel = true,
   fitStable: _fitStable = false,
   isLockedCapturing = false,
+  isHoldWaitingForBurst = false,
+  distanceState = 'waiting',
 }: ScanBannerArgs): string | null {
   if (coachVisible) {
     return null;
   }
   if (isAnalyzing) {
     return SCAN_GUIDE_COPY.scanBannerAnalyzing;
+  }
+  if (isHoldWaitingForBurst) {
+    return SCAN_GUIDE_COPY.liveHoldStillForCapture;
   }
   if (isLockedCapturing) {
     return SCAN_GUIDE_COPY.liveLockedCapturing;
@@ -72,7 +161,19 @@ export function getScanBannerMessage({
   if (isActivating) {
     return SCAN_GUIDE_COPY.scanBannerActivating;
   }
+  if (distanceState === 'good' && bothDetectedLive) {
+    if (!phoneParallel) {
+      return SCAN_GUIDE_COPY.livePhoneTiltHint;
+    }
+    if (!steady) {
+      return SCAN_GUIDE_COPY.liveHoldStill;
+    }
+    return SCAN_GUIDE_COPY.holdStillDontMove;
+  }
   if (bothDetectedLive && !captureValidated) {
+    if (!phoneParallel) {
+      return SCAN_GUIDE_COPY.livePhoneTiltHint;
+    }
     if (captureGuidance) {
       return captureGuidance;
     }
@@ -82,7 +183,7 @@ export function getScanBannerMessage({
     return SCAN_GUIDE_COPY.liveVerifying;
   }
   if (liveStatus === 'ready') {
-    return SCAN_GUIDE_COPY.liveVerifying;
+    return SCAN_GUIDE_COPY.liveReady;
   }
   if (
     liveStatus === 'too_far' ||

@@ -36,7 +36,8 @@ const CameraScanHeader = ({
   productSession,
 }: CameraScanHeaderProps) => {
   const productDisplay = useMemo(
-    () => (productSession != null ? getProductSessionDisplay(productSession) : null),
+    () =>
+      productSession != null ? getProductSessionDisplay(productSession) : null,
     [productSession],
   );
 
@@ -55,7 +56,8 @@ const CameraScanHeader = ({
   }, [productDisplay]);
 
   const showProductRow = productDisplay != null;
-  const showSubtitleRow = showSubtitle && !showProductRow && subtitle.length > 0;
+  const showSubtitleRow =
+    showSubtitle && !showProductRow && subtitle.length > 0;
 
   return (
     <View style={[styles.header, { paddingTop: topInset + ms(8) }]}>

@@ -6,6 +6,7 @@ import Animated, {
   useSharedValue,
   withRepeat,
   withSequence,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
@@ -16,6 +17,8 @@ import type {
   ScreenLidLock,
 } from '../vision/liveScanStatus';
 import ScanAnalyzingOverlay from './ScanAnalyzingOverlay';
+import PhoneLevelIndicator from './PhoneLevelIndicator';
+import type { PhoneTiltState } from '../hooks/usePhoneTiltMonitor';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { ms } from '../theme/scale';
@@ -37,8 +40,6 @@ const FRAME_TOP = SCREEN_HEIGHT / 2 - GUIDE_SIZE / 2;
 type ScanGuideOverlayProps = {
   status?: LiveScanStatus;
   detail?: LiveScanDetail;
-  /** Hide the distance pill when top scan banner is showing feedback. */
-  compactTop?: boolean;
   /** Drives what the frame shows: live guidance, analyzing progress, or failure. */
   mode?: ScanOverlayMode;
   /** Live guidance / failure / progress text shown inside the frame. */
@@ -51,8 +52,8 @@ type ScanGuideOverlayProps = {
   showAccurateLidCircle?: boolean;
   /** Probe locked — green frame, frozen circle, hold-still banner. */
   isLockedCapturing?: boolean;
-  /** Burst photos in progress — show capturing chip. */
-  isBurstCapturing?: boolean;
+  /** Live accelerometer — bullseye pill above the guide frame. */
+  phoneTilt?: PhoneTiltState | null;
 };
 
 const DEFAULT_DETAIL: LiveScanDetail = {
@@ -64,24 +65,9 @@ const DEFAULT_DETAIL: LiveScanDetail = {
   previewWidth: 0,
   previewHeight: 0,
   cardLongEdgePx: 0,
+  cardSizeRatio: 0,
   effectiveLidDiameterPx: 0,
 };
-
-type ChipProps = {
-  label: string;
-  active: boolean;
-};
-
-const Chip = ({ label, active }: ChipProps) => (
-  <View style={[styles.chip, active && styles.chipActive]}>
-    <View style={[styles.chipDot, active && styles.chipDotActive]}>
-      {active ? <Text style={styles.chipCheck}>✓</Text> : null}
-    </View>
-    <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>
-      {label}
-    </Text>
-  </View>
-);
 
 /** Pulsing ring around the cross when the lid is locked (capture-ready). */
 const CrossLockPulse = ({ active }: { active: boolean }) => {
@@ -109,37 +95,6 @@ const CrossLockPulse = ({ active }: { active: boolean }) => {
   }
   return (
     <Animated.View pointerEvents="none" style={[styles.lockPulse, style]} />
-  );
-};
-
-type DistanceCue = 'closer' | 'back';
-
-const ARROW_BOUNCE_PX = ms(7);
-
-/** Bouncing chevron above the cross telling the user which way to move. */
-const DistanceArrow = ({ cue }: { cue: DistanceCue }) => {
-  const t = useSharedValue(0);
-
-  useEffect(() => {
-    t.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: 620, easing: Easing.inOut(Easing.ease) }),
-        withTiming(0, { duration: 620, easing: Easing.inOut(Easing.ease) }),
-      ),
-      -1,
-      false,
-    );
-  }, [t]);
-
-  const style = useAnimatedStyle(() => ({
-    opacity: 0.6 + t.value * 0.4,
-    transform: [{ translateY: (cue === 'closer' ? 1 : -1) * t.value * ARROW_BOUNCE_PX }],
-  }));
-
-  return (
-    <Animated.Text style={[styles.distanceArrow, style]}>
-      {cue === 'closer' ? '⌄' : '⌃'}
-    </Animated.Text>
   );
 };
 
@@ -191,10 +146,144 @@ type LidCenterCrossProps = {
   lidCentered: boolean;
   locked: boolean;
   showDetectedCircle: boolean;
-  hideHint: boolean;
   message: string;
   variant: ScanOverlayVariant;
-  distanceCue: DistanceCue | null;
+};
+
+/** Animated alignment hint — draws the eye to center the cross. */
+const AlignCrossHint = ({
+  message,
+  variant,
+}: {
+  message: string;
+  variant: ScanOverlayVariant;
+}) => {
+  const bob = useSharedValue(0);
+  const ring = useSharedValue(0);
+  const enter = useSharedValue(0);
+
+  useEffect(() => {
+    enter.value = 0;
+    enter.value = withSpring(1, { damping: 10, stiffness: 170 });
+    bob.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 1300, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: 1300, easing: Easing.inOut(Easing.sin) }),
+      ),
+      -1,
+      false,
+    );
+    ring.value = withRepeat(
+      withTiming(1, { duration: 1600, easing: Easing.out(Easing.cubic) }),
+      -1,
+      false,
+    );
+  }, [bob, enter, message, ring]);
+
+  const ringStyle = useAnimatedStyle(() => ({
+    opacity: (1 - ring.value) * 0.6,
+    transform: [{ scale: 0.75 + ring.value * 0.45 }],
+  }));
+
+  const glowStyle = useAnimatedStyle(() => ({
+    opacity: 0.18 + bob.value * 0.3,
+    transform: [{ scale: 1 + bob.value * 0.06 }],
+  }));
+
+  const pillStyle = useAnimatedStyle(() => ({
+    opacity: 0.88 + bob.value * 0.12,
+    transform: [
+      { translateY: -3 + bob.value * 6 },
+      { scale: (0.94 + enter.value * 0.06) * (0.98 + bob.value * 0.04) },
+    ],
+  }));
+
+  return (
+    <View style={styles.crossHintWrap} pointerEvents="none">
+      <Animated.View style={[styles.alignHintRing, ringStyle]} />
+      <Animated.View style={[styles.alignHintGlow, glowStyle]} />
+      <Animated.View
+        style={[
+          styles.crossHintPill,
+          styles.alignHintPill,
+          variant === 'ready' && styles.crossHintPillReady,
+          variant === 'warn' && styles.crossHintPillWarn,
+          pillStyle,
+        ]}
+      >
+        <Text style={styles.alignHintText}>{message}</Text>
+      </Animated.View>
+    </View>
+  );
+};
+
+/** Animated hold-still pill — replaces the alignment hint when capture is locked. */
+const HoldStillCrossHint = ({ message }: { message: string }) => {
+  const enter = useSharedValue(0);
+  const glowA = useSharedValue(0);
+  const glowB = useSharedValue(0);
+  const heartbeat = useSharedValue(0);
+
+  useEffect(() => {
+    enter.value = 0;
+    enter.value = withSpring(1, { damping: 7, stiffness: 240 });
+    glowA.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: 1100, easing: Easing.inOut(Easing.sin) }),
+      ),
+      -1,
+      false,
+    );
+    glowB.value = withRepeat(
+      withSequence(
+        withTiming(0, { duration: 550 }),
+        withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: 1100, easing: Easing.inOut(Easing.sin) }),
+      ),
+      -1,
+      false,
+    );
+    heartbeat.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 160, easing: Easing.out(Easing.cubic) }),
+        withTiming(0.25, { duration: 100 }),
+        withTiming(1, { duration: 160, easing: Easing.out(Easing.cubic) }),
+        withTiming(0, { duration: 880, easing: Easing.inOut(Easing.quad) }),
+      ),
+      -1,
+      false,
+    );
+  }, [enter, glowA, glowB, heartbeat, message]);
+
+  const glowAStyle = useAnimatedStyle(() => ({
+    opacity: 0.22 + glowA.value * 0.45,
+    transform: [{ scale: 1 + glowA.value * 0.14 }],
+  }));
+
+  const glowBStyle = useAnimatedStyle(() => ({
+    opacity: 0.12 + glowB.value * 0.35,
+    transform: [{ scale: 1.08 + glowB.value * 0.2 }],
+  }));
+
+  const pillStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        scale:
+          (0.88 + enter.value * 0.12) * (1 + heartbeat.value * 0.045),
+      },
+    ],
+  }));
+
+  return (
+    <View style={styles.crossHintWrap} pointerEvents="none">
+      <Animated.View style={[styles.holdStillGlowOuter, glowBStyle]} />
+      <Animated.View style={[styles.holdStillGlow, glowAStyle]} />
+      <Animated.View style={[styles.holdStillPill, pillStyle]}>
+        <Text style={styles.holdStillText}>{message}</Text>
+      </Animated.View>
+    </View>
+  );
 };
 
 const LidCenterCross = ({
@@ -202,10 +291,8 @@ const LidCenterCross = ({
   lidCentered,
   locked,
   showDetectedCircle,
-  hideHint,
   message,
   variant,
-  distanceCue,
 }: LidCenterCrossProps) => {
   const lineStyle = [
     styles.crossLine,
@@ -220,13 +307,11 @@ const LidCenterCross = ({
     locked && styles.crossDotLocked,
   ];
 
+  const isAlignHint =
+    !locked && message === SCAN_GUIDE_COPY.crossCenterHint;
+
   return (
     <View style={styles.crossStack}>
-      {distanceCue != null ? (
-        <View style={styles.distanceArrowWrap} pointerEvents="none">
-          <DistanceArrow cue={distanceCue} />
-        </View>
-      ) : null}
       <View style={styles.crosshair}>
         <CrossLockPulse active={locked && !showDetectedCircle} />
         <View style={[styles.crossHorizontal, lineStyle]} />
@@ -235,7 +320,11 @@ const LidCenterCross = ({
       </View>
       {/* Absolutely anchored below the crosshair so changing the text length
           never reflows and shifts the cross from the frame center. */}
-      {!hideHint ? (
+      {locked ? (
+        <HoldStillCrossHint message={message} />
+      ) : isAlignHint ? (
+        <AlignCrossHint message={message} variant={variant} />
+      ) : (
         <View style={styles.crossHintWrap} pointerEvents="none">
           <View
             style={[
@@ -247,7 +336,7 @@ const LidCenterCross = ({
             <Text style={styles.crossHintText}>{message}</Text>
           </View>
         </View>
-      ) : null}
+      )}
     </View>
   );
 };
@@ -255,14 +344,13 @@ const LidCenterCross = ({
 const ScanGuideOverlay = ({
   status = 'searching',
   detail = DEFAULT_DETAIL,
-  compactTop = false,
   mode = 'scanning',
   message = null,
   title = null,
   variant = 'default',
   showAccurateLidCircle = false,
   isLockedCapturing = false,
-  isBurstCapturing = false,
+  phoneTilt = null,
 }: ScanGuideOverlayProps) => {
   const isAnalyzing = mode === 'analyzing';
   const isFailed = mode === 'failed';
@@ -300,34 +388,19 @@ const ScanGuideOverlay = ({
     return styles.sceneFrameNeutral;
   }, [isAnalyzing, isFailed, isReady, isWarn, isPartial]);
 
-  const crossMessage = message ?? SCAN_GUIDE_COPY.crossCenterHint;
-  const distanceCue: DistanceCue | null =
-    isScanning && status === 'too_far'
-      ? 'closer'
-      : isScanning && status === 'too_close'
-      ? 'back'
-      : null;
+  const crossMessage = isReady
+    ? SCAN_GUIDE_COPY.holdStillDontMove
+    : message ?? SCAN_GUIDE_COPY.crossCenterHint;
+  const showGapLabel =
+    isScanning && detail.cardFound && detail.lidFound && !isLockedCapturing;
 
   const showLidCircle = isScanning && showAccurateLidCircle;
 
   return (
     <View style={styles.overlay} pointerEvents="none">
       <View style={[styles.topMask, { height: FRAME_TOP }]}>
-        {!compactTop ? (
-          <View style={styles.distancePill}>
-            <Text style={styles.distancePillText}>
-              {SCAN_GUIDE_COPY.cameraDistancePill}
-            </Text>
-          </View>
-        ) : null}
-        {isScanning ? (
-          <View style={styles.chipRow}>
-            <Chip label="Card detected" active={detail.cardFound} />
-            <Chip label="Lid detected" active={detail.lidFound} />
-            {isBurstCapturing ? (
-              <Chip label={SCAN_GUIDE_COPY.capturingChip} active />
-            ) : null}
-          </View>
+        {isScanning && phoneTilt != null ? (
+          <PhoneLevelIndicator tilt={phoneTilt} />
         ) : null}
       </View>
 
@@ -366,14 +439,18 @@ const ScanGuideOverlay = ({
                     lidCentered={detail.lidCentered}
                     locked={isReady}
                     showDetectedCircle={showLidCircle}
-                    hideHint={isLockedCapturing}
                     message={crossMessage}
                     variant={variant}
-                    distanceCue={distanceCue}
                   />
                 </View>
 
-                <View style={styles.zoneDividerRow} />
+                <View style={styles.zoneDividerRow}>
+                  {showGapLabel ? (
+                    <Text style={styles.gapZoneLabel}>
+                      {SCAN_GUIDE_COPY.gapZoneLabel}
+                    </Text>
+                  ) : null}
+                </View>
 
                 <View style={styles.cardZone}>
                   {!detail.cardFound && detail.lidFound ? (
@@ -524,8 +601,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.cameraScrim,
     alignItems: 'center',
     justifyContent: 'flex-end',
-    paddingBottom: ms(14),
-    gap: ms(10),
+    paddingBottom: ms(10),
   },
   distancePill: {
     backgroundColor: 'rgba(255, 255, 255, 0.92)',
@@ -538,52 +614,6 @@ const styles = StyleSheet.create({
   distancePillText: {
     fontFamily: fonts.medium,
     fontSize: ms(13),
-    color: colors.text,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    gap: ms(10),
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ms(6),
-    paddingVertical: ms(6),
-    paddingHorizontal: ms(12),
-    borderRadius: ms(20),
-    backgroundColor: 'rgba(0, 0, 0, 0.35)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.35)',
-  },
-  chipActive: {
-    backgroundColor: 'rgba(255, 255, 255, 0.96)',
-    borderColor: colors.primary,
-  },
-  chipDot: {
-    width: ms(16),
-    height: ms(16),
-    borderRadius: ms(8),
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.7)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chipDotActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  chipCheck: {
-    fontFamily: fonts.semiBold,
-    fontSize: ms(10),
-    color: colors.white,
-    lineHeight: ms(12),
-  },
-  chipLabel: {
-    fontFamily: fonts.medium,
-    fontSize: ms(12),
-    color: 'rgba(255, 255, 255, 0.92)',
-  },
-  chipLabelActive: {
     color: colors.text,
   },
   middleRow: {
@@ -658,6 +688,79 @@ const styles = StyleSheet.create({
     color: colors.text,
     textAlign: 'center',
     lineHeight: ms(15),
+  },
+  alignHintRing: {
+    position: 'absolute',
+    width: ms(200),
+    height: ms(44),
+    borderRadius: ms(22),
+    borderWidth: 2,
+    borderColor: colors.primaryLight,
+    backgroundColor: 'transparent',
+  },
+  alignHintGlow: {
+    position: 'absolute',
+    top: ms(2),
+    left: ms(12),
+    right: ms(12),
+    bottom: ms(2),
+    borderRadius: ms(20),
+    backgroundColor: colors.primary,
+  },
+  alignHintPill: {
+    borderWidth: 2,
+    borderColor: colors.primary,
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: ms(2) },
+    shadowOpacity: 0.22,
+    shadowRadius: ms(8),
+    elevation: 4,
+  },
+  alignHintText: {
+    fontFamily: fonts.semiBold,
+    fontSize: ms(13),
+    color: colors.primaryDark,
+    textAlign: 'center',
+    lineHeight: ms(17),
+  },
+  holdStillGlowOuter: {
+    position: 'absolute',
+    top: -ms(4),
+    left: ms(4),
+    right: ms(4),
+    bottom: -ms(4),
+    borderRadius: ms(26),
+    backgroundColor: colors.primaryLight,
+  },
+  holdStillGlow: {
+    position: 'absolute',
+    top: ms(2),
+    left: ms(8),
+    right: ms(8),
+    bottom: ms(2),
+    borderRadius: ms(22),
+    backgroundColor: colors.primary,
+  },
+  holdStillPill: {
+    backgroundColor: 'rgba(255, 255, 255, 0.99)',
+    paddingVertical: ms(10),
+    paddingHorizontal: ms(16),
+    borderRadius: ms(22),
+    borderWidth: 2.5,
+    borderColor: colors.primary,
+    maxWidth: GUIDE_SIZE * 0.92,
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: ms(3) },
+    shadowOpacity: 0.28,
+    shadowRadius: ms(10),
+    elevation: 6,
+  },
+  holdStillText: {
+    fontFamily: fonts.semiBold,
+    fontSize: ms(15),
+    color: colors.primaryDark,
+    textAlign: 'center',
+    lineHeight: ms(20),
   },
   centerFill: {
     ...StyleSheet.absoluteFill,
@@ -816,23 +919,6 @@ const styles = StyleSheet.create({
     opacity: 0.45,
     margin: ms(-6),
   },
-  distanceArrowWrap: {
-    position: 'absolute',
-    bottom: '50%',
-    marginBottom: ms(40),
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-  },
-  distanceArrow: {
-    fontSize: ms(30),
-    lineHeight: ms(30),
-    color: colors.primaryLight,
-    fontFamily: fonts.bold,
-    textShadowColor: 'rgba(0, 0, 0, 0.55)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
-  },
   zoneDividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -840,6 +926,13 @@ const styles = StyleSheet.create({
     height: CARD_GAP,
     paddingHorizontal: ms(12),
     gap: ms(6),
+  },
+  gapZoneLabel: {
+    fontFamily: fonts.medium,
+    fontSize: ms(11),
+    color: 'rgba(255, 255, 255, 0.72)',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
   },
   zoneDividerLine: {
     flex: 1,

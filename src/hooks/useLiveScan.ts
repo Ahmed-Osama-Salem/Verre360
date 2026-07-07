@@ -19,6 +19,7 @@ const INITIAL_DETAIL: LiveScanDetail = {
   previewWidth: 0,
   previewHeight: 0,
   cardLongEdgePx: 0,
+  cardSizeRatio: 0,
   effectiveLidDiameterPx: 0,
 };
 

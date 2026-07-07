@@ -29,6 +29,7 @@ export type AppStackParamList = {
     filePath: string;
     result: CircleScanResult;
     productSession?: ProductScanSession;
+    debugLog?: string;
   };
   DesignLid: {
     matchedProductId: string;

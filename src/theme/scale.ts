@@ -21,6 +21,12 @@ export const vs = (size: number) => verticalScale(size);
 export const mvs = (size: number, factor?: number) =>
   moderateVerticalScale(size, factor);
 
+/**
+ * HUD scale — caps growth on Pro Max / large phones so the scan panel
+ * stays slim over the viewfinder (factor 0.35 vs default 0.5).
+ */
+export const hudMs = (size: number) => moderateScale(size, 0.35);
+
 export {
   moderateScale,
   moderateVerticalScale,

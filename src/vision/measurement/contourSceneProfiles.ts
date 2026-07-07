@@ -46,7 +46,9 @@ const PROFILES: Record<EffectiveSceneMode, ContourSceneProfile> = {
   light_lid: {
     id: 'light_lid',
     maskStrategy: 'standardFallback',
-    refineMode: 'standard',
+    // Inner cream lids on black: Canny locks the inner lip; walk outward to the
+    // physical outer rim (same path as metallic medium/large lids).
+    refineMode: 'lowContrastOutward',
     contourCapMode: 'none',
     remeasurePolicy: 'mediumLargeLowContrast',
     measurementPath: 'standard',

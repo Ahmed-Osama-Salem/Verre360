@@ -1,9 +1,19 @@
 import type { CircleScanResult } from './circleAnalyzer';
 import {
+  getProbeBaselineCardLongEdgePx,
+  isSamplePhoneTilted,
+} from './phoneTilt';
+import { THIN_LINE_LID_CATALOG } from '../catalog/thinLineLids';
+import {
+  formatShotMeasureLine,
+  logSessionPool,
+  round1,
+  computeRange,
+} from './scanMeasurementLog';
+import {
   getClosestLidMatch,
   type ClosestLidMatch,
 } from './measurementValidation';
-import { THIN_LINE_LID_CATALOG } from '../catalog/thinLineLids';
 
 export type ScanSamplePhase = 'probe' | 'burst';
 
@@ -19,6 +29,8 @@ export type ScanSampleRecord = {
   sizeCode: string | null;
   /** Reference card looked tilted — measurement scale is less trustworthy. */
   tilted: boolean;
+  /** Phone angled toward user or vision scale inflation on capture. */
+  phoneTilted: boolean;
 };
 
 export type ScanSessionSummary = {
@@ -27,12 +39,49 @@ export type ScanSessionSummary = {
   acceptedCount: number;
   skippedCount: number;
   medianMm: number | null;
+  rawMedianMm: number | null;
+  rawRangeMm: number | null;
+  spreadMm: number | null;
+  diameterPxRange: number | null;
+  cardEdgePxRange: number | null;
+  measurementClass: string | null;
+  votesFormatted: string;
   closestMatch: ClosestLidMatch | null;
   samples: ScanSampleRecord[];
   logLines: string[];
 };
 
 export type ScanSessionLogSink = (line: string) => void;
+
+function computeSpreadMm(values: number[]): number | null {
+  if (values.length < 2) {
+    return 0;
+  }
+  return Math.max(...values) - Math.min(...values);
+}
+
+function formatPoolVotes(pool: ScanSampleRecord[]): string {
+  const nominalCounts = new Map<number, number>();
+  for (const sample of pool) {
+    if (sample.nominalMm != null) {
+      nominalCounts.set(
+        sample.nominalMm,
+        (nominalCounts.get(sample.nominalMm) ?? 0) + 1,
+      );
+    }
+  }
+  if (nominalCounts.size === 0) {
+    return 'none';
+  }
+  return [...nominalCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([mm, count]) => {
+      const entry = THIN_LINE_LID_CATALOG.find(e => e.diameterMm === mm);
+      const label = entry?.shortLabel ?? `${mm}mm`;
+      return `${label}×${count}`;
+    })
+    .join(', ');
+}
 
 function median(values: number[]): number {
   if (values.length === 0) {
@@ -98,6 +147,9 @@ export function buildSampleRecord(
   phase: ScanSamplePhase,
   filePath: string,
   result: CircleScanResult,
+  options?: {
+    baselineCardLongEdgePx?: number | null;
+  },
 ): ScanSampleRecord {
   const { accepted, skipReason, measuredMm } = classifyScanSample(result);
   const match =
@@ -108,6 +160,10 @@ export function buildSampleRecord(
           usePoolTiebreak: true,
         })
       : null;
+  const phoneTilted = isSamplePhoneTilted(
+    result,
+    options?.baselineCardLongEdgePx ?? null,
+  );
   return {
     index,
     phase,
@@ -118,9 +174,12 @@ export function buildSampleRecord(
     skipReason,
     nominalMm: match?.nominalMm ?? null,
     sizeCode: match?.sizeCode ?? null,
-    tilted: result.tiltWarning != null,
+    phoneTilted,
+    tilted: result.tiltWarning != null || phoneTilted,
   };
 }
+
+export { getProbeBaselineCardLongEdgePx };
 
 /**
  * Choose which accepted samples drive the final measurement. Burst shots are
@@ -128,38 +187,34 @@ export function buildSampleRecord(
  * shots scale correctly, so we prefer those — falling back gracefully so a
  * usable measurement is never discarded.
  */
+export function getSessionMeasurementPool(
+  samples: ScanSampleRecord[],
+): ScanSampleRecord[] {
+  const accepted = samples.filter(s => s.accepted && s.measuredMm != null);
+  return pickMeasurementPool(accepted);
+}
+
 function pickMeasurementPool(
   accepted: ScanSampleRecord[],
 ): ScanSampleRecord[] {
   const burst = accepted.filter(s => s.phase === 'burst');
-  const burstSteady = burst.filter(s => !s.tilted);
+  const burstSteady = burst.filter(s => !s.tilted && !s.phoneTilted);
   if (burstSteady.length > 0) {
     return burstSteady;
   }
   if (burst.length > 0) {
     return burst;
   }
-  const steady = accepted.filter(s => !s.tilted);
+  const steady = accepted.filter(s => !s.tilted && !s.phoneTilted);
   if (steady.length > 0) {
     return steady;
   }
   return accepted;
 }
 
+/** @deprecated Use formatShotMeasureLine from scanMeasurementLog. */
 export function formatSampleLogLine(sample: ScanSampleRecord): string {
-  const tag = sample.phase === 'probe' ? 'PROBE' : 'BURST';
-  if (!sample.accepted) {
-    return `[${tag} #${sample.index}] SKIP — ${sample.skipReason}`;
-  }
-  const raw = sample.result.rawDiameterMm;
-  const corrected = sample.measuredMm!;
-  const rawNote =
-    raw != null && Math.abs(raw - corrected) > 0.05
-      ? ` (raw ${raw.toFixed(1)} mm)`
-      : '';
-  return `[${tag} #${sample.index}] OK — ${corrected.toFixed(
-    1,
-  )} mm${rawNote} → Size ${sample.sizeCode} (${sample.nominalMm} mm nominal)`;
+  return formatShotMeasureLine(sample);
 }
 
 export function aggregateScanSession(
@@ -171,20 +226,20 @@ export function aggregateScanSession(
   const accepted = samples.filter(s => s.accepted && s.measuredMm != null);
   const skippedCount = samples.length - accepted.length;
 
-  log('── Aggregate ──');
-  log(
-    `Total shots: ${samples.length} (${probeAttempts} probes, ${burstAttempts} burst)`,
-  );
-  log(`Accepted: ${accepted.length} · Skipped: ${skippedCount}`);
-
   if (accepted.length === 0) {
-    log('No valid measurements — cannot suggest a lid');
     return {
       probeAttempts,
       burstAttempts,
       acceptedCount: 0,
       skippedCount,
       medianMm: null,
+      rawMedianMm: null,
+      rawRangeMm: null,
+      spreadMm: null,
+      diameterPxRange: null,
+      cardEdgePxRange: null,
+      measurementClass: null,
+      votesFormatted: 'none',
       closestMatch: null,
       samples,
       logLines: [],
@@ -193,46 +248,53 @@ export function aggregateScanSession(
 
   const pool = pickMeasurementPool(accepted);
   const diameters = pool.map(s => s.measuredMm!);
-  const medianMm = Math.round(robustMedian(diameters) * 10) / 10;
+  const medianMm = round1(robustMedian(diameters));
+  const rawValues = pool
+    .map(s => s.result.rawDiameterMm)
+    .filter((mm): mm is number => mm != null);
+  const rawMedianMm =
+    rawValues.length > 0 ? round1(median(rawValues)) : null;
+  const rawRangeMm =
+    rawValues.length > 0 ? round1(computeRange(rawValues) ?? 0) : null;
+  const diameterPxValues = pool
+    .map(s => s.result.diameterPx)
+    .filter((px): px is number => px != null);
+  const cardEdgeValues = pool
+    .map(s => s.result.cardLongEdgePx)
+    .filter((px): px is number => px != null);
+  const diameterPxRange =
+    diameterPxValues.length > 0
+      ? round1(computeRange(diameterPxValues) ?? 0)
+      : null;
+  const cardEdgePxRange =
+    cardEdgeValues.length > 0 ? computeRange(cardEdgeValues) : null;
+  const spreadMm = computeSpreadMm(diameters);
   const referenceSample = pool.find(s => s.result.measurementClass != null);
+  const measurementClass = referenceSample?.result.measurementClass ?? null;
+  const votesFormatted = formatPoolVotes(pool);
   const closestMatch = getClosestLidMatch(medianMm, {
     measurementClass: referenceSample?.result.measurementClass,
     rimContrastLuma: referenceSample?.result.rimContrastLuma,
     usePoolTiebreak: true,
   });
 
-  log(
-    `Measurement pool: ${pool.length} of ${accepted.length} accepted shots (${pool[0].phase}-based${pool.some(s => s.tilted) ? '' : ', steady'})`,
+  logSessionPool(
+    {
+      rawMedianMm,
+      correctedMedianMm: medianMm,
+      measurementClass,
+      spreadMm,
+      rawRangeMm,
+      diameterPxRange,
+      cardEdgePxRange,
+      rawSamplesMm: rawValues.map(round1),
+      correctedSamplesMm: diameters.map(round1),
+      votes: votesFormatted,
+      matchCode: closestMatch?.sizeCode ?? null,
+      matchNominalMm: closestMatch?.nominalMm ?? null,
+    },
+    log,
   );
-  log(`Diameter samples (mm): ${diameters.map(d => d.toFixed(1)).join(', ')}`);
-  log(`Median diameter: ${medianMm.toFixed(1)} mm`);
-  if (closestMatch != null) {
-    log(
-      `Suggested lid: Size ${closestMatch.sizeCode} (${closestMatch.nominalMm} mm nominal, ${closestMatch.confidence} confidence)`,
-    );
-    log(`Match note: ${closestMatch.message}`);
-  }
-
-  const nominalCounts = new Map<number, number>();
-  for (const sample of pool) {
-    if (sample.nominalMm != null) {
-      nominalCounts.set(
-        sample.nominalMm,
-        (nominalCounts.get(sample.nominalMm) ?? 0) + 1,
-      );
-    }
-  }
-  if (nominalCounts.size > 0) {
-    const votes = [...nominalCounts.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .map(([mm, count]) => {
-        const entry = THIN_LINE_LID_CATALOG.find(e => e.diameterMm === mm);
-        const label = entry?.shortLabel ?? `${mm}mm`;
-        return `${label}×${count}`;
-      })
-      .join(', ');
-    log(`Per-shot nearest votes: ${votes}`);
-  }
 
   return {
     probeAttempts,
@@ -240,6 +302,13 @@ export function aggregateScanSession(
     acceptedCount: accepted.length,
     skippedCount,
     medianMm,
+    rawMedianMm,
+    rawRangeMm,
+    spreadMm,
+    diameterPxRange,
+    cardEdgePxRange,
+    measurementClass,
+    votesFormatted,
     closestMatch,
     samples,
     logLines: [],

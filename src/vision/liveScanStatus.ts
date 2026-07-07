@@ -43,6 +43,8 @@ export type LiveScanDetail = {
   previewHeight: number;
   /** Card long edge in subsampled preview pixels. */
   cardLongEdgePx: number;
+  /** Card long edge / min(previewW, previewH); 0 when no card. */
+  cardSizeRatio: number;
   effectiveLidDiameterPx: number;
 };
 

@@ -99,7 +99,7 @@ export const SCAN_GUIDE_COPY = {
     {
       number: 2,
       title: 'Wait for green',
-      body: 'The frame turns green when lid and card are locked in.',
+      body: 'The frame turns green when lid and card are locked in. Leave a small gap between them.',
     },
     {
       number: 3,
@@ -113,47 +113,196 @@ export const SCAN_GUIDE_COPY = {
   cameraDistance: 'Adjust distance so lid and card stay inside the frame',
   cameraDistancePill: 'Hold phone straight above ↓',
   gapLabel: 'Leave a gap',
+  gapZoneLabel: 'gap',
   crossCenterHint: 'Set cross in the center of the lid',
+  holdStillDontMove: "Don't move your phone",
+
+  distanceGoodChip: 'Distance',
+  scanProgressTitle: 'Scan progress',
+  scanProgressStep: (done: number, total: number) => `${done}/${total}`,
+  scanProgressHintCard: 'Find your card in the frame',
+  scanProgressHintLid: 'Center the cross on your lid',
+  scanProgressHintIdle: 'Frame lid and card · tap Start when ready',
+  scanProgressHintDistance: 'Raise or lower phone until Distance is green',
+  scanProgressHintSnap: 'Hold still — don’t move',
+  scanProgressHintReady: 'All green — hold steady, don’t move',
+  scanChipCard: 'Card',
+  scanChipLid: 'Lid',
+  scanChipDistance: 'Distance',
+  scanChipDistanceReady: 'Ready',
+  scanChipCapturing: 'Snap',
+  scanChipDone: '✓',
+  scanChipIconCard: '▭',
+  scanChipIconLid: '◎',
+  scanChipIconDistance: '↕',
+  scanChipIconSnap: '●',
+  distanceMoveCloser: 'Lower phone slowly until the frame turns green',
+  distanceMoveBack: 'Lift phone slowly until the frame turns green',
+  distanceMeterTitle: 'Distance',
+  /** Left of bar — card looks small (phone too high / far). */
+  distanceMeterFarEdge: 'Too far',
+  distanceMeterFarHint: '↓ lower phone',
+  /** Right of bar — card looks large (phone too low / close). */
+  distanceMeterCloseEdge: 'Too close',
+  distanceMeterCloseHint: '↑ lift phone',
+  distanceMeterSweetSpot: 'Green zone',
+  distanceMeterGood: 'Ready — hold steady',
+  distanceMeterAdjusting: 'Adjust until green',
+  distanceMeterWaiting: 'Show card and lid in the frame',
+  distanceMeterMessage: (
+    zone: 'unknown' | 'far' | 'good' | 'close',
+    _cm: number | null,
+  ): string => {
+    switch (zone) {
+      case 'good':
+        return 'Ready — hold steady, don’t move';
+      case 'far':
+        return 'Lower phone slowly until the bar turns green';
+      case 'close':
+        return 'Lift phone slowly until the bar turns green';
+      default:
+        return 'Raise or lower phone until green';
+    }
+  },
+  /** @deprecated use distanceMeterFarEdge */
+  distanceMeterFar: '↑ Far',
+  /** @deprecated use distanceMeterCloseEdge */
+  distanceMeterClose: 'Close ↓',
+  /** @deprecated use distanceMeterSweetSpot */
+  distanceMeterTarget: '25 cm',
+  distanceMeterCm: (cm: number) => `~${cm} cm`,
 
   /** Shown on the capturing chip only — no in-frame banner. */
-  liveLockedCapturing: 'Capturing photos…',
-  liveHoldStillForCapture: 'Hold still…',
-  capturingChip: 'Capturing…',
+  liveLockedCapturing: 'Hold still — capturing…',
+  liveHoldStillForCapture: 'Hold steady — don’t move',
+  capturingChip: 'Hold still…',
 
-  liveReady: 'Ready — hold steady, capturing automatically',
+  liveReady: 'All green — hold steady, don’t move',
   liveVerifying:
-    'Hold steady — checking photo… keep lid and card in the frame',
+    'Hold steady — don’t move your phone',
   liveCardOnly: 'Card found — align the cross with the center of your lid',
   liveLidOnly:
-    'Card not seen — slowly move your phone closer or back until Card detected turns on',
+    'Frame the card below the lid — adjust until both show in the frame',
   liveAlign: 'Align the cross with the lid center · leave a gap to the card',
   liveTooFar:
-    'Move closer — lid and card need to be larger in the frame',
+    'Lower phone slowly until lid and card fill the frame',
   liveTooClose:
-    'Move back — keep the full lid and card in the frame',
+    'Lift phone slowly — keep the full lid and card in the frame',
   liveHoldStill: 'Hold the phone still — almost there',
+  livePhoneTiltHint:
+    'Hold phone flat above the lid — don’t tilt toward you',
+  phoneLevelTitle: 'Current tilt',
+  phoneLevelParallel: 'Level OK',
+  phoneLevelTilted: 'Tilted toward you — level the phone',
+  phoneLevelTiltBack: 'Tilt phone back',
+  phoneLevelSensorOff: 'Level unavailable',
   liveAlignToCircle:
     'Adjust until the circle hugs your lid (88%+ alignment)',
   liveAligningHold: 'Hold steady — locking alignment…',
   liveSearching: 'Cross on lid center · card below inside the frame',
   liveProbeCardHint:
-    'Card not clear in photo — slowly move closer or back, then hold steady',
+    'Card not clear — keep lid and card in frame, then hold steady',
   liveProbeLidHint:
-    'Lid not clear in photo — center the cross on your lid and hold steady',
+    'Lid not clear — center the cross on your lid and hold steady',
   liveProbeContrastHint:
     'Hard to see the lid edge — use a contrasting surface (dark lid → light surface)',
   liveProbeMismatchHint: 'Adjust to match lid edge',
-  cardZoneDistanceHint: 'Slowly move closer or back',
+  liveProbeGapHint:
+    'Leave a small gap between the lid and card — they should not touch',
+  cardZoneDistanceHint: 'Frame the card below the lid',
 
   sessionLookingForCard: 'Looking for your card...',
   sessionCardFound: 'Card found — now find the lid...',
-  sessionLidFound: 'Lid found — hold steady...',
+  sessionLidFound: 'Lid found — hold steady, don’t move',
 
   analyzingMeasuring: 'Measuring your lid…',
-  analyzingCapturing: 'Capturing photos — hold steady…',
+  analyzingCapturing: 'Hold steady — capturing…',
   analyzingMatching: 'Matching catalog sizes…',
   analyzingConfirming: 'Double-checking the size…',
   analyzingFinding: 'Finding your best fit…',
+  analyzingVerifying: 'Checking scan consistency…',
+
+  verificationRescanTitle: 'Try scanning again',
+  verificationRescanBody:
+    'Wait for the green frame, then hold steady — don’t move your phone until you see Analyzing.',
+
+  verificationRescanPrimaryButton: 'Scan again',
+  verificationRescanSetupGuideLink: 'View setup guide',
+  verificationRescanStepsHeading: 'Before you scan again',
+
+  verificationRescanLowContrast: {
+    title: 'Hard to see the lid edge',
+    subtitle:
+      'The lid blended with the surface, so we couldn’t lock a reliable size.',
+    steps: [
+      'Use a contrasting surface — dark lid on white, or light lid on dark',
+      'Tap Start scan and wait for the green frame',
+      'Hold still — don’t move until you see Analyzing',
+    ],
+  },
+  verificationRescanLargeSpread: {
+    title: 'Readings didn’t stay consistent',
+    subtitle:
+      'Measurements jumped between captures — usually from moving during the scan.',
+    steps: [
+      'Keep the cross centered on your lid',
+      'Wait for the green frame before holding still',
+      'Don’t move your phone until Analyzing appears',
+    ],
+  },
+  verificationRescanProbeMismatch: {
+    title: 'Size was too close to call',
+    subtitle:
+      'We got mixed readings between nearby sizes. A steadier scan should fix this.',
+    steps: [
+      'Center the cross on the lid',
+      'Use a plain, contrasting surface',
+      'Wait for green, then hold still through Analyzing',
+    ],
+  },
+  verificationRescanMixedVotes: {
+    title: 'Mixed size readings',
+    subtitle: 'The scan couldn’t agree on one size.',
+    steps: [
+      'Check the cross is on the lid center',
+      'Wait for the green frame',
+      'Hold still — don’t move until Analyzing',
+    ],
+  },
+  verificationRescanTilt: {
+    title: 'Phone angle affected the read',
+    subtitle: 'Hold the phone flat above the lid for a cleaner measurement.',
+    steps: [
+      'Point the camera straight down at the lid',
+      'Wait for green, then hold still',
+      'Don’t move until Analyzing',
+    ],
+  },
+  verificationRescanPhoneTilt: {
+    title: 'Phone tilted toward you',
+    subtitle:
+      'Tilting the phone inflates the size reading. Hold it parallel to the table — not angled toward your face.',
+    steps: [
+      'Hold the phone flat above the lid, camera pointing straight down',
+      'Don’t tilt the top of the phone toward you',
+      'Wait for green, then hold still through Analyzing',
+    ],
+  },
+  verificationRescanDefault: {
+    title: 'Try scanning again',
+    subtitle: 'We couldn’t confirm a consistent size from this scan.',
+    steps: [
+      'Align the cross with the center of your lid',
+      'Wait for the green frame',
+      'Hold still — don’t move until Analyzing',
+    ],
+  },
+
+  scanDebugTitle: 'Scan debug log',
+  scanDebugSubtitle:
+    'After each scan, copy this log and paste it in Upwork so we can compare devices.',
+  scanDebugCopyButton: 'Copy debug log',
+  scanDebugCopiedButton: 'Copied!',
 
   failureCard:
     'Lay a standard card flat below the lid, fully inside the frame, with even light. Then scan again.',

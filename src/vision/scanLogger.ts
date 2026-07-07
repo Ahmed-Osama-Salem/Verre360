@@ -90,62 +90,23 @@ export function logFinalScanMeasurement(args: {
   ok: boolean;
   finalDiameterMm: number | null;
   rawDiameterMm?: number | null;
-  diameterPx?: number;
-  scaleSource?: string;
   matchedSizeCode?: string | null;
-  matchedNominalMm?: number | null;
-  confidence?: string | null;
-  rimContrastLuma?: number | null;
   sampleDiametersMm?: number[];
-  skipReasons?: string[];
 }): void {
-  const {
-    ok,
-    finalDiameterMm,
-    rawDiameterMm,
-    diameterPx,
-    scaleSource,
-    matchedSizeCode,
-    matchedNominalMm,
-    confidence,
-    rimContrastLuma,
-    sampleDiametersMm,
-    skipReasons,
-  } = args;
-
-  if (!ok || finalDiameterMm == null) {
-    const failParts = [
-      'FINAL',
-      'FAIL',
-      sampleDiametersMm?.length
-        ? `samples_mm=[${sampleDiametersMm.map(d => d.toFixed(1)).join(', ')}]`
-        : 'no valid samples',
-      skipReasons?.length
-        ? `skips=[${skipReasons.join(' | ')}]`
-        : null,
-    ].filter((part): part is string => part != null);
-    scanLog(...failParts);
+  if (!__DEV__) {
     return;
   }
-
-  const parts = [
-    'FINAL',
-    `diameter=${finalDiameterMm.toFixed(1)}mm`,
-    rawDiameterMm != null && rawDiameterMm !== finalDiameterMm
-      ? `raw=${rawDiameterMm.toFixed(1)}mm`
-      : null,
-    diameterPx != null ? `diameter_px=${diameterPx.toFixed(1)}` : null,
-    scaleSource != null ? `scale=${scaleSource}` : null,
-    matchedSizeCode != null ? `match=${matchedSizeCode}` : null,
-    matchedNominalMm != null ? `nominal=${matchedNominalMm}mm` : null,
-    confidence != null ? `confidence=${confidence}` : null,
-    rimContrastLuma != null ? `rimContrast=${rimContrastLuma.toFixed(1)}` : null,
-    sampleDiametersMm?.length
-      ? `samples_mm=[${sampleDiametersMm.map(d => d.toFixed(1)).join(', ')}]`
-      : null,
-  ].filter((part): part is string => part != null);
-
-  scanLog(...parts);
+  const outcome = args.ok ? 'show' : 'fail';
+  const spread =
+    args.sampleDiametersMm != null && args.sampleDiametersMm.length >= 2
+      ? Math.max(...args.sampleDiametersMm) -
+        Math.min(...args.sampleDiametersMm)
+      : null;
+  console.log(
+    `[measure] OUTCOME ${outcome} raw_med=${args.rawDiameterMm?.toFixed(1) ?? '—'} ` +
+      `corrected_med=${args.finalDiameterMm?.toFixed(1) ?? '—'} spread=${spread?.toFixed(1) ?? '—'} ` +
+      `match=${args.matchedSizeCode ?? '—'}`,
+  );
 }
 
 export function logLidDiagnostics(info: {

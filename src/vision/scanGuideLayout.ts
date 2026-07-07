@@ -1,3 +1,6 @@
+import { Dimensions } from 'react-native';
+import type { ScanHudDensity } from '../hooks/useScanHudDensity';
+import { ms } from '../theme/scale';
 import { CIRCLE_THRESHOLDS } from './circleThresholds';
 
 /** Matches ScanGuideOverlay — lid zone is 72% of screen width, vertically centered. */
@@ -57,16 +60,51 @@ export function mapBufferCircleToGuideScreen(
 
   const fillRatio = (radiusPx * 2) / bufMin;
   const radiusScreen = fillRatio * halfGuide * radiusScale;
-  const maxRadius =
-    fillRatio >= CIRCLE_THRESHOLDS.largeLidLowContrastFillRatio
-      ? halfGuide * 0.54
-      : fillRatio >= CIRCLE_THRESHOLDS.mediumLidLowContrastFillRatio
-        ? halfGuide * 0.51
-        : halfGuide * 0.49;
+  const maxRadius = halfGuide * 0.49;
 
   return {
     cx: layout.centerX + normX * halfGuide,
     cy: layout.centerY + normY * halfGuide,
     radiusPx: Math.max(10, Math.min(maxRadius, radiusScreen)),
   };
+}
+
+/** Frame position metrics for HUD alignment (current window dimensions). */
+export function getScanFrameMetrics() {
+  const { width: screenWidth, height: screenHeight } =
+    Dimensions.get('window');
+  const guideSize = screenWidth * SCAN_GUIDE_WIDTH_RATIO;
+  const frameTop = screenHeight / 2 - guideSize / 2;
+  const frameSideInset = (screenWidth - guideSize) / 2;
+  return {
+    screenWidth,
+    screenHeight,
+    guideSize,
+    frameTop,
+    frameSideInset,
+  };
+}
+
+export const SCAN_HUD_GAP_ABOVE_FRAME = ms(8);
+
+function estimateScanHudPanelHeight(density: ScanHudDensity): number {
+  switch (density) {
+    case 'tight':
+      return ms(78);
+    case 'regular':
+      return ms(96);
+    default:
+      return ms(86);
+  }
+}
+
+/** Position progress panel just above the guide frame (header stays at top). */
+export function getScanHudHostTop(
+  safeAreaTop: number,
+  density: ScanHudDensity,
+): number {
+  const { frameTop } = getScanFrameMetrics();
+  const anchoredTop =
+    frameTop - SCAN_HUD_GAP_ABOVE_FRAME - estimateScanHudPanelHeight(density);
+  return Math.max(safeAreaTop + ms(2), anchoredTop);
 }

@@ -38,6 +38,9 @@ import ScanGuideOverlay, {
   type ScanOverlayVariant,
 } from '../components/ScanGuideOverlay';
 import ScanCoachSheet from '../components/ScanCoachSheet';
+import ScanRescanModal from '../components/ScanRescanModal';
+import ScanDebugCopyPanel from '../components/ScanDebugCopyPanel';
+import ScanSessionHud from '../components/ScanSessionHud';
 import ScanAura from '../components/ScanAura';
 import CameraScanHeader, {
   getCameraHeaderHeight,
@@ -45,8 +48,10 @@ import CameraScanHeader, {
 import ScanSceneModeBar from '../components/ScanSceneModeBar';
 import { useLiveScan } from '../hooks/useLiveScan';
 import { useLidGuideOverlay } from '../hooks/useLidGuideOverlay';
+import { usePhoneTiltMonitor } from '../hooks/usePhoneTiltMonitor';
+import { useScanHudDensity } from '../hooks/useScanHudDensity';
 import {
-  SCAN_ALIGNMENT,
+  SCAN_CAPTURE_READINESS,
   SCAN_SESSION,
 } from '../vision/captureCalibration';
 import type {
@@ -68,12 +73,19 @@ import {
   aggregateScanSession,
   buildAggregatedResult,
   buildSampleRecord,
-  formatSampleLogLine,
+  getProbeBaselineCardLongEdgePx,
   hasAcceptedSample,
   pickRepresentativeSample,
   type ScanSampleRecord,
   type ScanSessionSummary,
 } from '../vision/scanSessionAggregator';
+import { verifyScanSession } from '../vision/scanSessionVerification';
+import { buildScanDebugReport } from '../vision/scanDebugReport';
+import { logVerificationResult } from '../vision/scanSessionVerificationLog';
+import {
+  logSessionOutcomeFromSummary,
+  logShotMeasurement,
+} from '../vision/scanMeasurementLog';
 import {
   isScanAuraEnabled,
   mapScanAuraStatus,
@@ -87,19 +99,40 @@ import {
   getScanFailureCategory,
   getDominantFailureCategory,
   getProgressiveFailureToast,
+  getVerificationRescanModalCopy,
   type ScanFailureCategory,
+  type ScanRescanModalCopy,
 } from '../vision/scanSessionCopy';
 import { SCAN_ACTIVATING_MS, type ScanAuraStatus } from '../hooks/useScanAura';
 import { scanHaptics } from '../utils/scanHaptics';
-import { formatContourExtractionLine } from '../vision/contour/contourExtractionLog';
-import { logFinalScanMeasurement } from '../vision/scanLogger';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { ms } from '../theme/scale';
-import { getLiveScanMessage, type ScreenLidLock } from '../vision/liveScanStatus';
+import {
+  getLiveScanMessage,
+  type LiveScanDetail,
+  type LiveScanStatus,
+  type ScreenLidLock,
+} from '../vision/liveScanStatus';
 import { SCAN_GUIDE_COPY } from '../copy/scanGuideCopy';
 import { SCAN_PERF } from '../vision/scanPerfProfile';
 import { typography } from '../theme/typography';
+import {
+  buildCaptureReadinessSnapshot,
+  evaluateCaptureReadiness,
+  getDistanceGuidanceState,
+  ReadinessHoldTracker,
+  type CaptureReadinessSnapshot,
+} from '../vision/scanCaptureReadiness';
+import {
+  logCaptureReadinessBurstStarted,
+  logCaptureReadinessProgress,
+  resetCaptureReadinessLog,
+} from '../vision/scanCaptureReadinessLog';
+import {
+  getScanFrameMetrics,
+  getScanHudHostTop,
+} from '../vision/scanGuideLayout';
 
 type CameraScanRoute = RouteProp<ScanFlowParamList, 'CameraScan'>;
 
@@ -134,6 +167,12 @@ const CameraScan = () => {
   }, [productSession?.flowMode]);
 
   const insets = useSafeAreaInsets();
+  const hudDensity = useScanHudDensity();
+  const scanGuideLayout = useMemo(() => getScanFrameMetrics(), []);
+  const hudHostTop = useMemo(
+    () => getScanHudHostTop(insets.top, hudDensity),
+    [hudDensity, insets.top],
+  );
   const device = useCameraDevice('back');
   const { hasPermission, requestPermission, canRequestPermission } =
     useCameraPermission();
@@ -155,6 +194,10 @@ const CameraScan = () => {
     title: string;
     message: string;
   } | null>(null);
+  const [rescanModal, setRescanModal] = useState<ScanRescanModalCopy | null>(
+    null,
+  );
+  const [sessionDebugLog, setSessionDebugLog] = useState<string | null>(null);
   const [captureValidated, setCaptureValidated] = useState(false);
   const [lastProbeResult, setLastProbeResult] =
     useState<CircleScanResult | null>(null);
@@ -181,7 +224,18 @@ const CameraScan = () => {
   const lastProbeAtRef = useRef(0);
   const goodFitHapticFiredRef = useRef(false);
   const validatedAtRef = useRef(0);
+  const readinessSnapshotRef = useRef<CaptureReadinessSnapshot | null>(null);
+  const readinessTrackerRef = useRef(new ReadinessHoldTracker());
+  const detailRef = useRef<LiveScanDetail | null>(null);
+  const statusRef = useRef<LiveScanStatus>('searching');
+  const phoneParallelRef = useRef(true);
   const [captureReady, setCaptureReady] = useState(false);
+
+  const phoneTiltEnabled = hasPermission && !isAnalyzing && !coachVisible;
+  const phoneTilt = usePhoneTiltMonitor(phoneTiltEnabled);
+  useEffect(() => {
+    phoneParallelRef.current = phoneTilt.phoneParallel;
+  }, [phoneTilt.phoneParallel]);
 
   const liveScanEnabled =
     hasPermission &&
@@ -193,6 +247,8 @@ const CameraScan = () => {
     enabled: liveScanEnabled,
     debug: false,
   });
+  detailRef.current = detail;
+  statusRef.current = status;
 
   const lidGuideEnabled = scanActive && !isAnalyzing && !coachVisible;
   const { guide: lidGuide, fitStable } = useLidGuideOverlay({
@@ -205,6 +261,8 @@ const CameraScan = () => {
   });
 
   const bothDetectedLive = detail.cardFound && detail.lidFound;
+  const isHoldWaitingForBurst =
+    captureValidated && !captureReady && !isCapturing && !isAnalyzing;
   const isLockedCapturing = (captureValidated || isCapturing) && !isAnalyzing;
   const captureConfirmed = captureValidated && captureReady;
   const overlayStatus = isLockedCapturing
@@ -312,6 +370,9 @@ const CameraScan = () => {
     finishStartedRef.current = false;
     lastProbeAtRef.current = 0;
     validatedAtRef.current = 0;
+    readinessSnapshotRef.current = null;
+    readinessTrackerRef.current.reset(Date.now());
+    resetCaptureReadinessLog();
     scanStartedLiveReadyRef.current = false;
     goodFitHapticFiredRef.current = false;
     if (activatingTimerRef.current != null) {
@@ -337,6 +398,27 @@ const CameraScan = () => {
   const dismissScanToast = useCallback(() => {
     setScanToast(null);
   }, []);
+
+  const dismissRescanModal = useCallback(() => {
+    setRescanModal(null);
+  }, []);
+
+  const buildSessionDebugLog = useCallback(
+    (
+      outcome: 'show' | 'rescan' | 'fail',
+      summary: ScanSessionSummary,
+      verification: ReturnType<typeof verifyScanSession> | null,
+      result: CircleScanResult | null,
+    ) =>
+      buildScanDebugReport({
+        logLines: logLinesRef.current,
+        summary,
+        verification,
+        result,
+        outcome,
+      }),
+    [],
+  );
 
   // Failures surface inside the guide frame — user stays on camera to retry.
   const showScanToast = useCallback(
@@ -450,22 +532,18 @@ const CameraScan = () => {
         }
 
         shotIndexRef.current += 1;
+        const baselineCardLongEdgePx = getProbeBaselineCardLongEdgePx(
+          samplesRef.current,
+        );
         const sample = buildSampleRecord(
           shotIndexRef.current,
           phase,
           filePath,
           result,
+          { baselineCardLongEdgePx },
         );
         samplesRef.current.push(sample);
-        appendLog(formatSampleLogLine(sample));
-        if (__DEV__ && result.extractionDiagnostics != null) {
-          appendLog(
-            `[${phase.toUpperCase()} #${sample.index}] extraction ${formatContourExtractionLine(
-              result.extractionDiagnostics,
-              result.extractionDiagnostics.phase,
-            )}`,
-          );
-        }
+        logShotMeasurement(sample, appendLog);
         if (phase === 'probe') {
           if (result.isCircular && result.scanOverlay?.chosen != null) {
             setLastProbeResult(result);
@@ -474,7 +552,6 @@ const CameraScan = () => {
           if (sample.accepted) {
             setCaptureValidated(true);
             setCaptureGuidance(null);
-            validatedAtRef.current = Date.now();
           } else {
             const category = getScanFailureCategory(sample.skipReason);
             if (category === 'contrast') {
@@ -482,16 +559,39 @@ const CameraScan = () => {
             } else if (category === 'card') {
               setCaptureGuidance(SCAN_GUIDE_COPY.liveProbeCardHint);
             } else if (category === 'lid') {
-              setCaptureGuidance(SCAN_GUIDE_COPY.liveProbeLidHint);
+              setCaptureGuidance(
+                detail.cardFound && detail.lidFound
+                  ? SCAN_GUIDE_COPY.liveProbeGapHint
+                  : SCAN_GUIDE_COPY.liveProbeLidHint,
+              );
             }
           }
         }
         return sample;
       } catch (error) {
-        appendLog(
-          `[${phase.toUpperCase()}] ERROR — ${
-            error instanceof Error ? error.message : 'capture failed'
-          }`,
+        logShotMeasurement(
+          {
+            index: shotIndexRef.current + 1,
+            phase,
+            filePath: '',
+            accepted: false,
+            skipReason:
+              error instanceof Error ? error.message : 'capture failed',
+            measuredMm: null,
+            nominalMm: null,
+            sizeCode: null,
+            tilted: false,
+            phoneTilted: false,
+            result: {
+              isCircular: false,
+              circularity: 0,
+              aspectRatio: 0,
+              confidence: 0,
+              failureReason:
+                error instanceof Error ? error.message : 'capture failed',
+            },
+          },
+          appendLog,
         );
         return null;
       } finally {
@@ -501,13 +601,7 @@ const CameraScan = () => {
         setIsCapturePending(false);
       }
     },
-    [
-      appendLog,
-      detail,
-      isCapturePending,
-      photoOutput,
-      sceneMode,
-    ],
+    [appendLog, detail, isCapturePending, photoOutput, sceneMode],
   );
 
   const finishSession = useCallback(async () => {
@@ -521,18 +615,10 @@ const CameraScan = () => {
     setScanActive(false);
     setAnalyzingLabel(SCAN_GUIDE_COPY.analyzingCapturing);
 
-    appendLog('── Capture validated — finishing session ──');
-    appendLog(
-      `Accepted probes: ${
-        samplesRef.current.filter(s => s.phase === 'probe' && s.accepted).length
-      } · total samples: ${samplesRef.current.length}`,
-    );
-
     for (let i = 0; i < SCAN_SESSION.burstCount; i += 1) {
       if (i > 0) {
         await sleep(SCAN_SESSION.burstGapMs);
       }
-      appendLog(`Burst capture ${i + 1}/${SCAN_SESSION.burstCount}…`);
       await captureSample('burst');
     }
 
@@ -546,55 +632,9 @@ const CameraScan = () => {
       logLines: [...logLinesRef.current],
     };
 
-    // Neighboring catalog sizes are only ~5 mm apart, so an ambiguous or
-    // low-confidence first read can flip between two sizes. Capture a few more
-    // shots and re-aggregate before committing to a result.
-    const closest = summary.closestMatch;
-    const needsConfirm =
-      summary.medianMm != null &&
-      closest != null &&
-      (closest.ambiguous || closest.confidence === 'low');
-    if (needsConfirm) {
-      setAnalyzingLabel(SCAN_GUIDE_COPY.analyzingConfirming);
-      appendLog(
-        `── Ambiguous match (Size ${closest!.sizeCode}, ${closest!.confidence}${
-          closest!.ambiguous ? ', ambiguous' : ''
-        }) — capturing ${SCAN_SESSION.confirmBurstCount} more to confirm ──`,
-      );
-      for (let i = 0; i < SCAN_SESSION.confirmBurstCount; i += 1) {
-        await sleep(SCAN_SESSION.burstGapMs);
-        appendLog(
-          `Confirm capture ${i + 1}/${SCAN_SESSION.confirmBurstCount}…`,
-        );
-        await captureSample('burst');
-      }
-      summary = {
-        ...aggregateScanSession(samplesRef.current, logSink),
-        logLines: [...logLinesRef.current],
-      };
-    }
-
-    const lastSample = samplesRef.current[samplesRef.current.length - 1];
-    const lastResult = lastSample?.result ?? null;
-
-    const sampleDiametersMm = summary.samples
-      .filter(s => s.accepted && s.measuredMm != null)
-      .map(s => s.measuredMm!);
-
     if (summary.medianMm == null || summary.acceptedCount === 0) {
-      appendLog('── Result: no valid lid measurement ──');
-      for (const sample of samplesRef.current) {
-        appendLog(formatSampleLogLine(sample));
-      }
-      logFinalScanMeasurement({
-        ok: false,
-        finalDiameterMm: null,
-        sampleDiametersMm,
-        scaleSource: lastResult?.scaleSource,
-        skipReasons: samplesRef.current
-          .filter(sample => !sample.accepted)
-          .map(sample => sample.skipReason ?? 'unknown'),
-      });
+      logSessionOutcomeFromSummary('fail', summary, null, logSink);
+      setSessionDebugLog(buildSessionDebugLog('fail', summary, null, null));
       showScanFailure(resolveFailureToast(samplesRef.current), [
         ...samplesRef.current,
       ]);
@@ -603,6 +643,67 @@ const CameraScan = () => {
       setTimeout(() => setCaptureFlash(false), 1100);
       setIsAnalyzing(false);
       return;
+    }
+
+    const runVerification = (isAfterConfirm: boolean) =>
+      verifyScanSession({
+        samples: samplesRef.current,
+        medianMm: summary.medianMm,
+        closestMatch: summary.closestMatch,
+        isAfterConfirm,
+      });
+
+    const finishUnstableVerification = (
+      verificationResult?: ReturnType<typeof runVerification>,
+    ) => {
+      const resolvedVerification = verificationResult ?? verification;
+      logSessionOutcomeFromSummary(
+        'rescan',
+        summary,
+        resolvedVerification,
+        logSink,
+      );
+      setSessionDebugLog(
+        buildSessionDebugLog('rescan', summary, resolvedVerification, null),
+      );
+      setRescanModal(getVerificationRescanModalCopy(resolvedVerification));
+      scanHaptics.failure();
+      resetSession();
+      setIsCapturing(false);
+      setTimeout(() => setCaptureFlash(false), 1100);
+      setIsAnalyzing(false);
+    };
+
+    setAnalyzingLabel(SCAN_GUIDE_COPY.analyzingVerifying);
+    let verification = runVerification(false);
+    logVerificationResult(verification, summary.medianMm, logSink);
+
+    if (verification.decision === 'rescan') {
+      finishUnstableVerification();
+      return;
+    }
+
+    if (verification.decision === 'confirm_burst') {
+      setAnalyzingLabel(SCAN_GUIDE_COPY.analyzingConfirming);
+      for (let i = 0; i < SCAN_SESSION.confirmBurstCount; i += 1) {
+        await sleep(SCAN_SESSION.burstGapMs);
+        await captureSample('burst');
+      }
+      summary = {
+        ...aggregateScanSession(samplesRef.current, logSink),
+        logLines: [...logLinesRef.current],
+      };
+      if (summary.medianMm == null || summary.acceptedCount === 0) {
+        finishUnstableVerification(verification);
+        return;
+      }
+      setAnalyzingLabel(SCAN_GUIDE_COPY.analyzingVerifying);
+      verification = runVerification(true);
+      logVerificationResult(verification, summary.medianMm, logSink);
+      if (verification.decision !== 'show') {
+        finishUnstableVerification(verification);
+        return;
+      }
     }
 
     const representative = pickRepresentativeSample(
@@ -621,30 +722,25 @@ const CameraScan = () => {
       summary,
     );
 
-    logFinalScanMeasurement({
-      ok: true,
-      finalDiameterMm: summary.medianMm,
-      rawDiameterMm: representative.result.rawDiameterMm ?? null,
-      diameterPx: representative.result.diameterPx,
-      scaleSource: result.scaleSource,
-      matchedSizeCode: summary.closestMatch?.sizeCode ?? null,
-      matchedNominalMm: summary.closestMatch?.nominalMm ?? null,
-      confidence: summary.closestMatch?.confidence ?? null,
-      rimContrastLuma: representative.result.rimContrastLuma ?? null,
-      sampleDiametersMm,
-    });
+    logSessionOutcomeFromSummary('show', summary, verification, logSink);
+
+    const successDebugLog = buildSessionDebugLog(
+      'show',
+      summary,
+      verification,
+      result,
+    );
 
     clearFailureStreak();
     scanHaptics.success();
     setTimeout(() => setCaptureFlash(false), 1100);
     resetSession();
 
-    appendLog('── Navigating to result ──');
-
     navigation.navigate('ScanResult', {
       filePath: representative.filePath,
       result,
       productSession,
+      debugLog: successDebugLog,
     });
     setIsAnalyzing(false);
   }, [
@@ -655,6 +751,7 @@ const CameraScan = () => {
     showScanFailure,
     resolveFailureToast,
     clearFailureStreak,
+    buildSessionDebugLog,
     productSession,
   ]);
 
@@ -665,18 +762,11 @@ const CameraScan = () => {
       return;
     }
     dismissScanToast();
+    dismissRescanModal();
+    setSessionDebugLog(null);
     resetSession();
     setScanTimedOut(false);
     scanStartedLiveReadyRef.current = detail.cardFound && detail.lidFound;
-    const probeDelayMs = scanStartedLiveReadyRef.current
-      ? SCAN_SESSION.probeStartDelayMsReady
-      : SCAN_SESSION.probeStartDelayMs;
-    appendLog('── Scan session started ──');
-    appendLog(
-      `Hold lid and card in frame — photo checks start after ${
-        probeDelayMs / 1000
-      }s`,
-    );
     scanHaptics.start();
     setIsActivating(true);
     if (activatingTimerRef.current != null) {
@@ -693,6 +783,7 @@ const CameraScan = () => {
     detail.cardFound,
     detail.lidFound,
     dismissScanToast,
+    dismissRescanModal,
     isAnalyzing,
     isActivating,
     resetSession,
@@ -709,7 +800,8 @@ const CameraScan = () => {
       if (
         sessionFinishingRef.current ||
         isCapturePending ||
-        captureFiredRef.current
+        captureFiredRef.current ||
+        (SCAN_CAPTURE_READINESS.pauseProbesWhileHolding && captureValidated)
       ) {
         return;
       }
@@ -768,25 +860,69 @@ const CameraScan = () => {
     captureValidated,
   ]);
 
-  // Once a probe photo passes analysis, wait briefly then burst.
+  // After probe accept, wait until live scene is ready then burst.
   useEffect(() => {
     if (!captureValidated) {
+      readinessSnapshotRef.current = null;
+      readinessTrackerRef.current.reset(Date.now());
       setCaptureReady(false);
       validatedAtRef.current = 0;
       return;
     }
-    if (validatedAtRef.current <= 0) {
-      validatedAtRef.current = Date.now();
+
+    if (readinessSnapshotRef.current == null) {
+      const lockAtMs = Date.now();
+      const liveDetail = detailRef.current;
+      if (liveDetail == null) {
+        return;
+      }
+      readinessSnapshotRef.current = buildCaptureReadinessSnapshot(
+        liveDetail,
+        lockAtMs,
+      );
+      readinessTrackerRef.current.reset(lockAtMs);
+      validatedAtRef.current = lockAtMs;
     }
-    const remaining = Math.max(
-      0,
-      SCAN_ALIGNMENT.stableHoldMs - (Date.now() - validatedAtRef.current),
-    );
-    const id = setTimeout(() => {
-      setCaptureReady(true);
-    }, remaining);
-    return () => clearTimeout(id);
-  }, [captureValidated]);
+
+    if (!SCAN_CAPTURE_READINESS.enabled) {
+      const remaining = Math.max(
+        0,
+        SCAN_CAPTURE_READINESS.readyHoldMs -
+          (Date.now() - validatedAtRef.current),
+      );
+      const id = setTimeout(() => {
+        setCaptureReady(true);
+      }, remaining);
+      return () => clearTimeout(id);
+    }
+
+    if (captureReady || captureFiredRef.current) {
+      return;
+    }
+
+    const tick = () => {
+      const currentDetail = detailRef.current;
+      if (currentDetail == null) {
+        return;
+      }
+      const evalResult = evaluateCaptureReadiness(
+        currentDetail,
+        statusRef.current,
+        readinessSnapshotRef.current,
+        readinessTrackerRef.current,
+        phoneParallelRef.current,
+      );
+      logCaptureReadinessProgress(evalResult);
+      if (evalResult.readyForBurst) {
+        logCaptureReadinessBurstStarted();
+        setCaptureReady(true);
+      }
+    };
+
+    tick();
+    const id = setInterval(tick, SCAN_CAPTURE_READINESS.tickMs);
+    return () => clearInterval(id);
+  }, [captureValidated, captureReady]);
 
   // Validated probe → burst + aggregate.
   useEffect(() => {
@@ -818,18 +954,25 @@ const CameraScan = () => {
         !sessionFinishingRef.current &&
         hasAcceptedSample(samplesRef.current)
       ) {
-        appendLog(
-          '── Timeout — finishing with accepted probe measurement(s) ──',
-        );
         captureFiredRef.current = true;
         sessionFinishingRef.current = true;
         finishSessionRef.current?.();
         return;
       }
-      appendLog('── Session timed out (no validated capture) ──');
-      for (const sample of samplesRef.current) {
-        appendLog(formatSampleLogLine(sample));
-      }
+      const timeoutSummary = {
+        ...aggregateScanSession(samplesRef.current, appendLog),
+        logLines: [...logLinesRef.current],
+      };
+      logSessionOutcomeFromSummary('fail', timeoutSummary, null, appendLog);
+      setSessionDebugLog(
+        buildScanDebugReport({
+          logLines: logLinesRef.current,
+          summary: timeoutSummary,
+          verification: null,
+          result: null,
+          outcome: 'fail',
+        }),
+      );
       setScanActive(false);
       setScanTimedOut(true);
       // Prefer a specific, actionable reason (card / lid / both not detected)
@@ -863,13 +1006,21 @@ const CameraScan = () => {
 
   const openSetupGuide = useCallback(() => {
     dismissScanToast();
+    dismissRescanModal();
     setCoachVisible(true);
-  }, [dismissScanToast]);
+  }, [dismissScanToast, dismissRescanModal]);
 
   const scanSessionActive = scanActive || isActivating || isCapturing;
   const displayGuide = isLockedCapturing ? frozenLidGuide : lidGuide;
   const showAccurateLidCircle =
     displayGuide != null && (scanSessionActive || isLockedCapturing);
+  const distanceState = useMemo(
+    () => getDistanceGuidanceState(detail, status),
+    [detail, status],
+  );
+  const distanceGood =
+    detail.cardFound && detail.lidFound && distanceState === 'good';
+  const showSessionHud = !coachVisible && !isAnalyzing && !scanTimedOut;
   const scanBannerMessage = useMemo(
     () =>
       getScanBannerMessage({
@@ -884,8 +1035,11 @@ const CameraScan = () => {
         bothDetectedLive,
         captureGuidance,
         steady: detail.steady,
+        phoneParallel: phoneTilt.phoneParallel,
         fitStable,
-        isLockedCapturing,
+        isLockedCapturing: isCapturing,
+        isHoldWaitingForBurst,
+        distanceState,
       }),
     [
       coachVisible,
@@ -900,8 +1054,10 @@ const CameraScan = () => {
       bothDetectedLive,
       captureGuidance,
       detail.steady,
+      phoneTilt.phoneParallel,
       fitStable,
-      isLockedCapturing,
+      isHoldWaitingForBurst,
+      distanceState,
     ],
   );
   const scanBannerVariant = getScanBannerVariant(
@@ -934,7 +1090,9 @@ const CameraScan = () => {
       ? analyzingLabel
       : overlayMode === 'failed'
       ? scanToast?.message ?? null
-      : isCapturing || isLockedCapturing
+      : isHoldWaitingForBurst
+      ? SCAN_GUIDE_COPY.liveHoldStillForCapture
+      : isCapturing
       ? SCAN_GUIDE_COPY.liveLockedCapturing
       : scanBannerMessage;
   const overlayTitle =
@@ -949,19 +1107,21 @@ const CameraScan = () => {
   const showProductInHeader =
     productSession != null && !coachVisible && !isAnalyzing;
 
-  const sceneBarTop = getCameraHeaderHeight(insets.top, {
-    hasProduct: showProductInHeader,
-    hasSubtitle: showHeaderSubtitle && !showProductInHeader,
-  }) + ms(6);
+  const sceneBarTop =
+    getCameraHeaderHeight(insets.top, {
+      hasProduct: showProductInHeader,
+      hasSubtitle: showHeaderSubtitle && !showProductInHeader,
+    }) + ms(6);
   const showSceneModeBar = !coachVisible && !isAnalyzing && !isCapturing;
+
+  const showSetupGuideBtn = !coachVisible && !isAnalyzing && !isCapturing;
 
   const header = (
     <CameraScanHeader
       topInset={insets.top}
       onBack={handleBack}
-      onOpenSetupGuide={openSetupGuide}
-      showSetupGuide={!coachVisible && !isAnalyzing && !isCapturing}
-      showSubtitle={showHeaderSubtitle && !showProductInHeader}
+      showSetupGuide={false}
+      showSubtitle={false}
       subtitle={cameraFlowSubtitle}
       subtitleVariant="default"
       productSession={showProductInHeader ? productSession : undefined}
@@ -1041,7 +1201,8 @@ const CameraScan = () => {
     !isAnalyzing &&
     !scanActive &&
     !isActivating &&
-    !coachVisible;
+    !coachVisible &&
+    (!phoneTilt.sensorAvailable || phoneTilt.phoneParallel);
   const shutterReady = scanActive && isReady && !isAnalyzing;
 
   const captureLabel =
@@ -1050,6 +1211,8 @@ const CameraScan = () => {
         (bothDetectedLive && !captureValidated
           ? SCAN_GUIDE_COPY.liveVerifying
           : getLiveScanMessage(status))
+      : phoneTilt.sensorAvailable && !phoneTilt.phoneParallel
+      ? SCAN_GUIDE_COPY.livePhoneTiltHint
       : getScanSessionCopy({
           auraStatus,
           coachVisible,
@@ -1072,16 +1235,13 @@ const CameraScan = () => {
       <ScanGuideOverlay
         status={overlayStatus}
         detail={detail}
-        compactTop={
-          scanSessionActive || isAnalyzing || overlayMode === 'failed'
-        }
         mode={overlayMode}
         message={overlayMessage}
         title={overlayTitle}
         variant={overlayVariant}
         showAccurateLidCircle={showAccurateLidCircle}
         isLockedCapturing={isLockedCapturing}
-        isBurstCapturing={isCapturing}
+        phoneTilt={phoneTilt}
       />
 
       {showAccurateLidCircle && displayGuide != null ? (
@@ -1093,11 +1253,47 @@ const CameraScan = () => {
 
       <ScanAura status={auraStatus} enabled={auraEnabled} />
 
-      {header}
-      {/* {sceneModeBar} */}
+      {showSessionHud ? (
+        <ScanSessionHud
+          topInset={insets.top}
+          panelTop={hudHostTop}
+          frameSideInset={scanGuideLayout.frameSideInset}
+          onBack={handleBack}
+          productSession={showProductInHeader ? productSession : undefined}
+          scanActive={scanSessionActive}
+          cardFound={detail.cardFound}
+          lidFound={detail.lidFound}
+          distanceGood={distanceGood}
+          distanceState={distanceState}
+          isBurstCapturing={isCapturing}
+        />
+      ) : (
+        header
+      )}
 
       {coachVisible ? (
         <ScanCoachSheet onStart={() => setCoachVisible(false)} />
+      ) : null}
+
+      <ScanRescanModal
+        visible={rescanModal != null && !coachVisible}
+        content={rescanModal}
+        debugLog={sessionDebugLog}
+        onScanAgain={dismissRescanModal}
+        onSetupGuide={openSetupGuide}
+      />
+
+      {sessionDebugLog != null &&
+      scanToast != null &&
+      !scanSessionActive &&
+      !coachVisible &&
+      rescanModal == null ? (
+        <View
+          style={[styles.debugLogBar, { top: insets.top + ms(56) }]}
+          pointerEvents="box-none"
+        >
+          <ScanDebugCopyPanel debugLog={sessionDebugLog} compact />
+        </View>
       ) : null}
 
       <View
@@ -1106,33 +1302,51 @@ const CameraScan = () => {
         {showBottomCaptureLabel ? (
           <Text style={styles.captureLabel}>{captureLabel}</Text>
         ) : null}
-        <Pressable
-          style={({ pressed }) => [
-            styles.captureButtonOuter,
-            (shutterReady || (shutterEnabled && !scanTimedOut)) &&
-              styles.captureButtonReady,
-            (scanSessionActive || isAnalyzing) &&
-              !shutterReady &&
-              styles.captureButtonScanning,
-            pressed && shutterEnabled && styles.captureButtonPressed,
-            !shutterEnabled && styles.captureButtonDisabled,
-          ]}
-          onPress={startScan}
-          disabled={!shutterEnabled}
-          accessibilityLabel={
-            scanTimedOut ? 'Start scan again' : 'Start scan session'
-          }
-        >
-          <View
-            style={[
-              styles.captureButtonInner,
-              shutterReady && styles.captureButtonInnerReady,
+        <View style={styles.captureRow}>
+          <View style={styles.captureRowSide} />
+          <Pressable
+            style={({ pressed }) => [
+              styles.captureButtonOuter,
+              (shutterReady || (shutterEnabled && !scanTimedOut)) &&
+                styles.captureButtonReady,
               (scanSessionActive || isAnalyzing) &&
                 !shutterReady &&
-                styles.captureButtonInnerScanning,
+                styles.captureButtonScanning,
+              pressed && shutterEnabled && styles.captureButtonPressed,
+              !shutterEnabled && styles.captureButtonDisabled,
             ]}
-          />
-        </Pressable>
+            onPress={startScan}
+            disabled={!shutterEnabled}
+            accessibilityLabel={
+              scanTimedOut ? 'Start scan again' : 'Start scan session'
+            }
+          >
+            <View
+              style={[
+                styles.captureButtonInner,
+                shutterReady && styles.captureButtonInnerReady,
+                (scanSessionActive || isAnalyzing) &&
+                  !shutterReady &&
+                  styles.captureButtonInnerScanning,
+              ]}
+            />
+          </Pressable>
+          <View style={[styles.captureRowSide, styles.captureRowSideEnd]}>
+            {showSetupGuideBtn ? (
+              <TouchableOpacity
+                onPress={openSetupGuide}
+                accessibilityLabel="Open setup guide"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                activeOpacity={0.85}
+                style={styles.setupGuideBtn}
+              >
+                <Text style={styles.setupGuideText}>
+                  {SCAN_GUIDE_COPY.setupGuideButton}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        </View>
       </View>
     </View>
   );
@@ -1184,6 +1398,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     zIndex: 10,
     gap: ms(12),
+    paddingHorizontal: ms(20),
+  },
+  phoneLevelHost: {
+    width: '100%',
+    alignItems: 'center',
+  },
+  captureRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: ms(20),
+  },
+  captureRowSide: {
+    flex: 1,
+  },
+  captureRowSideEnd: {
+    alignItems: 'flex-end',
+  },
+  setupGuideBtn: {
+    paddingVertical: ms(8),
+    paddingHorizontal: ms(12),
+    borderRadius: ms(18),
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    borderWidth: 1,
+    borderColor: colors.primaryLight,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: ms(2) },
+    shadowOpacity: 0.18,
+    shadowRadius: ms(4),
+    elevation: 4,
+  },
+  setupGuideText: {
+    fontFamily: fonts.semiBold,
+    fontSize: ms(12),
+    color: colors.primaryDark,
+    letterSpacing: 0.2,
   },
   captureLabel: {
     fontFamily: fonts.medium,
@@ -1232,5 +1482,11 @@ const styles = StyleSheet.create({
   },
   captureButtonDisabled: {
     opacity: 0.5,
+  },
+  debugLogBar: {
+    position: 'absolute',
+    left: ms(20),
+    right: ms(20),
+    zIndex: 25,
   },
 });

@@ -111,6 +111,10 @@ function publishDetection(
 
   const previewWidth = frameW;
   const previewHeight = frameH;
+  const cardSizeRatio =
+    cardFound && frameMin > 0 && cardLongEdgePx > 0
+      ? cardLongEdgePx / frameMin
+      : 0;
 
   // Steadiness: a large frame-to-frame change in lid diameter means the camera
   // is moving. Require two consecutive jumps so a single noisy read doesn't nag.
@@ -182,6 +186,7 @@ function publishDetection(
       previewWidth,
       previewHeight,
       cardLongEdgePx: cardFound ? cardLongEdgePx : 0,
+      cardSizeRatio,
       effectiveLidDiameterPx: lidFound ? effectiveDiameter : 0,
     },
   });

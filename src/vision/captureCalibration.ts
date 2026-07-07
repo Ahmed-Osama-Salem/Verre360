@@ -213,3 +213,107 @@ export const SCAN_ALIGNMENT = {
   /** Cap OpenCV contour to live fill × this on dark scenes. */
   liveDiameterHintMaxScale: 1.08,
 } as const;
+
+/**
+ * Live distance meter — card long-edge / frameMin at ~25 cm gold protocol.
+ * Card is size-independent so one ruler works for all lid diameters.
+ */
+export const DISTANCE_METER = {
+  /** Bar left edge — card ratio at ~35+ cm. */
+  meterMin: 0.22,
+  /** Bar right edge — card ratio at ~17 cm. */
+  meterMax: 0.55,
+  /** Green band (~23–27 cm). */
+  goldMin: 0.34,
+  goldMax: 0.44,
+  /** Banner / chip warn — move closer when below. */
+  warnMin: 0.28,
+  /** Banner / chip warn — move back when above. */
+  warnMax: 0.5,
+  targetDistanceCm: CAPTURE_CALIBRATION.targetDistanceCm,
+  /** EMA weight on each live card-ratio sample (display only). */
+  ratioSmoothAlpha: 0.14,
+  /** Per-frame lerp toward target position on the UI thread (0–1). */
+  frameLerp: 0.07,
+  /** Hysteresis on zone changes so the meter does not flicker. */
+  zoneHysteresis: 0.03,
+  /** Round displayed cm to this step to reduce label flicker. */
+  displayCmStep: 2,
+} as const;
+
+/**
+ * Soft capture readiness — delays burst until live scene is stable.
+ * Does not change OpenCV measurement; only gates when burst fires.
+ */
+export const SCAN_CAPTURE_READINESS = {
+  enabled: true,
+  /** Card long edge / frameMin — gold band min (see DISTANCE_METER). */
+  cardSizeRatioMin: DISTANCE_METER.goldMin,
+  /** Card long edge / frameMin — gold band max (see DISTANCE_METER). */
+  cardSizeRatioMax: DISTANCE_METER.goldMax,
+  /** Max relative lid diameter change during hold window. */
+  diameterStabilityMaxDriftRatio: 0.08,
+  /** Ms distance + steady + stable diameter must hold before burst. */
+  readyHoldMs: 600,
+  /** Poll interval while waiting for readiness after probe lock. */
+  tickMs: 80,
+  /** After probe accept, ignore diameter drift while live preview catches up. */
+  postProbeGraceMs: 400,
+  /** Stop background probes while holding for burst. */
+  pauseProbesWhileHolding: true,
+} as const;
+
+/**
+ * Phone must stay parallel to the table (camera not tilted toward the user).
+ * Uses device accelerometer live + card/lid vision on each capture.
+ */
+export const PHONE_TILT = {
+  /** Lateral gravity fraction above this → phone not parallel. Tune on device. */
+  maxLateralGravityFraction: 0.05,
+  /** Accelerometer sample interval (ms). */
+  sampleIntervalMs: 100,
+  /** Consecutive parallel samples before live gate opens. */
+  parallelStreakSamples: 2,
+  /** Burst card long-edge / probe baseline — below this implies scale inflation. */
+  minCardScaleRatio: 0.965,
+  /** Lid contour min(w,h)/max(h,w) — ellipse from viewing angle. */
+  minLidAspectRatio: 0.93,
+  /** Block burst until phoneParallel (after probe lock). */
+  blockCaptureWhenTilted: true,
+  /** UI scale max for the live level meter (lateral fraction axis). */
+  levelDisplayMax: 0.22,
+} as const;
+
+/**
+ * Session trust verification — decides whether burst evidence is consistent
+ * enough to show a result. Measurement-agnostic: votes, spread, probe, neighbors.
+ */
+export const SCAN_SESSION_VERIFICATION = {
+  enabled: true,
+  weights: {
+    votes: 40,
+    spread: 30,
+    probe: 20,
+    quality: 10,
+  },
+  /** Evidence score at or above → TRUSTED (unless hard override). */
+  trustedMin: 85,
+  /** Evidence score at or above → UNCERTAIN; below → UNSTABLE. */
+  uncertainMin: 55,
+  /** Max corrected-mm spread on burst pool for full spread points. */
+  spreadTrustedMaxMm: 2,
+  /** Spread above this forces UNSTABLE. */
+  spreadUncertainMaxMm: 4,
+  /** Rim contrast below this applies a quality penalty (not a reject). */
+  lowContrastLumaThreshold: 90,
+  /**
+   * When median sits in a neighbor dispute band, still TRUST unanimous burst
+   * evidence if probe agrees with the winner and spread is tight (Build 11.1).
+   */
+  trustUnanimousInNeighborBand: true,
+  neighborPairs: [
+    { pair: ['C', 'D'] as const, disputeMinMm: 67.5, disputeMaxMm: 72.5 },
+    { pair: ['D', 'B'] as const, disputeMinMm: 76.5, disputeMaxMm: 79.5 },
+    { pair: ['I', 'H'] as const, disputeMinMm: 52.5, disputeMaxMm: 57.5 },
+  ],
+} as const;
