@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 import { SCAN_GUIDE_COPY } from '../copy/scanGuideCopy';
 import {
   useScanHudDensity,
@@ -32,6 +33,53 @@ type ScanSessionHudProps = {
 function topPaddingFor(density: ScanHudDensity, topInset: number): number {
   return topInset + (density === 'tight' ? hudMs(2) : hudMs(4));
 }
+
+const BADGE_SIZE = hudMs(36);
+const BADGE_STROKE = hudMs(3);
+const BADGE_RADIUS = BADGE_SIZE / 2 - BADGE_STROKE / 2;
+const BADGE_CIRCUMFERENCE = 2 * Math.PI * BADGE_RADIUS;
+
+const StepProgressBadge = ({
+  completed,
+  total,
+}: {
+  completed: number;
+  total: number;
+}) => {
+  const fraction = total > 0 ? Math.min(1, completed / total) : 0;
+  const dashOffset = BADGE_CIRCUMFERENCE * (1 - fraction);
+
+  return (
+    <View style={styles.badge}>
+      <Svg width={BADGE_SIZE} height={BADGE_SIZE} style={styles.badgeSvg}>
+        <Circle
+          cx={BADGE_SIZE / 2}
+          cy={BADGE_SIZE / 2}
+          r={BADGE_RADIUS}
+          stroke="rgba(255, 255, 255, 0.22)"
+          strokeWidth={BADGE_STROKE}
+          fill="none"
+        />
+        <Circle
+          cx={BADGE_SIZE / 2}
+          cy={BADGE_SIZE / 2}
+          r={BADGE_RADIUS}
+          stroke={colors.primaryLight}
+          strokeWidth={BADGE_STROKE}
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={`${BADGE_CIRCUMFERENCE}, ${BADGE_CIRCUMFERENCE}`}
+          strokeDashoffset={dashOffset}
+          rotation={-90}
+          origin={`${BADGE_SIZE / 2}, ${BADGE_SIZE / 2}`}
+        />
+      </Svg>
+      <Text style={styles.badgeText}>
+        {completed}/{total}
+      </Text>
+    </View>
+  );
+};
 
 const ScanSessionHud = ({
   topInset,
@@ -94,11 +142,6 @@ const ScanSessionHud = ({
       ? productDisplay.name
       : title;
 
-  const badgeLabel = SCAN_GUIDE_COPY.scanProgressStep(
-    progress.completed,
-    progress.total,
-  );
-
   const hintEmphasis =
     isBurstCapturing || (scanActive && cardFound && lidFound && distanceGood);
 
@@ -131,9 +174,7 @@ const ScanSessionHud = ({
             </Text>
           </View>
 
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{badgeLabel}</Text>
-          </View>
+          <StepProgressBadge completed={progress.completed} total={progress.total} />
         </View>
 
         {productDisplay != null && density === 'regular' ? (
@@ -170,27 +211,17 @@ const ScanSessionHud = ({
         pointerEvents="box-none"
       >
         <View
-          style={[
-            styles.panel,
-            styles.panelMinimal,
-            density === 'tight' && styles.panelTight,
-          ]}
+          style={[styles.panel, density === 'tight' && styles.panelTight]}
         >
-          <View style={styles.accentBar} />
-
           <Text
-            style={[
-              styles.hint,
-              styles.hintMinimal,
-              hintEmphasis && styles.hintProminent,
-            ]}
+            style={[styles.hint, hintEmphasis && styles.hintProminent]}
             numberOfLines={2}
           >
             {progress.hint}
           </Text>
 
           <ScanProgressChips
-            variant="light"
+            variant="dark"
             compact
             labeledCompact
             scanActive={scanActive}
@@ -200,7 +231,6 @@ const ScanSessionHud = ({
             distanceState={distanceState}
             isBurstCapturing={isBurstCapturing}
           />
-
         </View>
       </View>
     </View>
@@ -224,19 +254,10 @@ const styles = StyleSheet.create({
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: hudMs(6),
+    gap: hudMs(10),
     minHeight: hudMs(38),
     paddingVertical: hudMs(4),
     paddingHorizontal: hudMs(4),
-    // backgroundColor: 'rgba(31, 30, 30, 0.92)',
-    // borderRadius: hudMs(14),
-    // borderWidth: 1,
-    // borderColor: 'rgba(255, 255, 255, 0.7)',
-    // shadowColor: '#000',
-    // shadowOffset: { width: 0, height: hudMs(2) },
-    // shadowOpacity: 0.1,
-    // shadowRadius: hudMs(6),
-    // elevation: 4,
     width: '100%',
   },
   panelHost: {
@@ -248,41 +269,20 @@ const styles = StyleSheet.create({
   panel: {
     width: '100%',
     alignSelf: 'center',
-    // backgroundColor: 'rgba(255, 255, 255, 0.98)',
-    // borderRadius: hudMs(14),
-    paddingTop: hudMs(8),
-    paddingBottom: hudMs(8),
-    paddingHorizontal: hudMs(16),
-    gap: hudMs(6),
-    borderWidth: 0,
-
-    // borderColor: colors.primaryLight,
-    // shadowColor: '#000',
-    // shadowOffset: { width: 0, height: hudMs(5) },
-    // shadowOpacity: 0.16,
-    // shadowRadius: hudMs(12),
-    // elevation: 10,
+    backgroundColor: 'rgba(20, 22, 20, 0.62)',
+    borderRadius: hudMs(18),
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    paddingTop: hudMs(10),
+    paddingBottom: hudMs(10),
+    paddingHorizontal: hudMs(14),
+    gap: hudMs(8),
     overflow: 'hidden',
   },
-  panelMinimal: {
-    paddingTop: hudMs(6),
-    paddingBottom: hudMs(6),
-    paddingHorizontal: hudMs(8),
-    gap: hudMs(4),
-    borderRadius: hudMs(12),
-  },
   panelTight: {
-    gap: hudMs(3),
-    paddingTop: hudMs(5),
-    paddingBottom: hudMs(5),
-  },
-  accentBar: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: hudMs(2),
-    // backgroundColor: colors.primary,
+    gap: hudMs(5),
+    paddingTop: hudMs(8),
+    paddingBottom: hudMs(8),
   },
   backBtn: {
     flexDirection: 'row',
@@ -318,6 +318,9 @@ const styles = StyleSheet.create({
     fontSize: hudMs(20),
     color: colors.white,
     textAlign: 'center',
+    textShadowColor: 'rgba(0, 0, 0, 0.35)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: hudMs(4),
   },
   productRow: {
     flexDirection: 'row',
@@ -357,44 +360,29 @@ const styles = StyleSheet.create({
     color: colors.primaryDark,
   },
   badge: {
-    minWidth: hudMs(40),
-    paddingVertical: hudMs(6),
-    paddingHorizontal: hudMs(8),
-    borderRadius: hudMs(12),
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.primaryLight,
+    width: BADGE_SIZE,
+    height: BADGE_SIZE,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeSvg: {
+    position: 'absolute',
   },
   badgeText: {
     fontFamily: fonts.semiBold,
-    fontSize: hudMs(16),
-    color: colors.primaryDark,
+    fontSize: hudMs(11),
+    color: colors.white,
   },
   hint: {
     fontFamily: fonts.medium,
-    fontSize: hudMs(11),
+    fontSize: hudMs(13),
     color: colors.white,
-    lineHeight: hudMs(15),
+    lineHeight: hudMs(18),
     textAlign: 'center',
-    marginTop: -hudMs(2),
-  },
-  hintMinimal: {
-    fontSize: hudMs(12),
-    lineHeight: hudMs(16),
-    textAlign: 'center',
-    marginTop: 0,
   },
   hintProminent: {
     fontFamily: fonts.semiBold,
-    fontSize: hudMs(15),
-    lineHeight: hudMs(20),
-    color: colors.primaryDark,
-    backgroundColor: colors.primaryMuted,
-    paddingVertical: hudMs(6),
-    paddingHorizontal: hudMs(8),
-    borderRadius: hudMs(10),
-    overflow: 'hidden',
+    color: colors.primaryLight,
   },
 });
 

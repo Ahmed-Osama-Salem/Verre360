@@ -8,6 +8,7 @@ export type OnboardingSlide = {
   stepLabel: string;
   eyebrow?: string;
   title: string;
+  titleHighlight?: string;
   body: string;
   image: ImageSourcePropType;
   footerNote?: string;
@@ -20,8 +21,9 @@ export const ONBOARDING_SLIDES: OnboardingSlide[] = [
     variant: 'welcome',
     stepLabel: 'Step 1 of 2',
     eyebrow: 'Welcome',
-    title: 'The right lid, every time',
-    body: 'Verre 360 scans your thin-line glass lid and finds the right replacement fit — no measuring tape required.',
+    title: 'The right lid every time',
+    titleHighlight: 'right lid',
+    body: 'Verre 360 scans your thin-line metal lid and finds the right replacement fit — no measuring tape required.',
     image: require('../../Assets/images/verre_logo.png'),
   },
   {
@@ -30,7 +32,8 @@ export const ONBOARDING_SLIDES: OnboardingSlide[] = [
     stepLabel: 'Step 2 of 2',
     eyebrow: 'Design & order',
     title: 'Design your replacement lid',
-    body: 'After your scan, choose finish and color — then order your custom thin-line replacement lid.',
+    titleHighlight: 'Design',
+    body: 'After your scan, choose finish your custom thin-line replacement lid.',
     image: require('../../Assets/images/verre_logo.png'),
     footerNote: 'Scan → fit → design',
   },

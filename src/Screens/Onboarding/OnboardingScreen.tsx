@@ -1,10 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,10 +13,7 @@ import Animated, {
 import OnboardingHeader from '../../components/Onboarding/OnboardingHeader';
 import OnboardingFooter from '../../components/Onboarding/OnboardingFooter';
 import OnboardingSlideContent from '../../components/Onboarding/OnboardingSlideContent';
-import {
-  ONBOARDING_SLIDES,
-  ONBOARDING_SLIDE_COUNT,
-} from './onboardingData';
+import { ONBOARDING_SLIDES, ONBOARDING_SLIDE_COUNT } from './onboardingData';
 import type { RootStackParamList } from '../../Navigation/types';
 import { colors } from '../../theme/colors';
 import { ms } from '../../theme/scale';
@@ -87,7 +79,9 @@ const OnboardingScreen = ({ navigation }: Props) => {
   }
 
   return (
-    <View style={[screenStyles.screen, styles.screen, { paddingTop: insets.top }]}>
+    <View
+      style={[screenStyles.screen, styles.screen, { paddingTop: insets.top }]}
+    >
       <OnboardingHeader onSkip={finishOnboarding} />
 
       <PagerView
@@ -117,11 +111,11 @@ const OnboardingScreen = ({ navigation }: Props) => {
         }
         style={[styles.bottom, { paddingBottom: insets.bottom + ms(16) }]}
       >
-        <OnboardingFooter
+        {/* <OnboardingFooter
           progress={scrollProgress}
           stepLabel={currentSlide.stepLabel}
           footerNote={currentSlide.footerNote}
-        />
+        /> */}
 
         <Animated.View style={buttonAnimStyle}>
           <Pressable

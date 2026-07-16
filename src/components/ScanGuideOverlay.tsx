@@ -54,6 +54,21 @@ type ScanGuideOverlayProps = {
   isLockedCapturing?: boolean;
   /** Live accelerometer — bullseye pill above the guide frame. */
   phoneTilt?: PhoneTiltState | null;
+  /**
+   * GO state — debounced captureValidated from CameraScan. Pure display:
+   * switches the frame to the vivid scanGo green with a one-time pulse.
+   */
+  goActive?: boolean;
+  /**
+   * Readiness hold progress 0..1 (heldMs / readyHoldMs), observed from the
+   * existing readiness tick. null hides the ring.
+   */
+  holdProgress?: number | null;
+  /**
+   * Fallback when readiness gating is config-disabled: fill the ring on a
+   * fixed timer matching the burst delay instead of tick progress.
+   */
+  holdAutoFillMs?: number | null;
 };
 
 const DEFAULT_DETAIL: LiveScanDetail = {
@@ -96,6 +111,68 @@ const CrossLockPulse = ({ active }: { active: boolean }) => {
   return (
     <Animated.View pointerEvents="none" style={[styles.lockPulse, style]} />
   );
+};
+
+/**
+ * Hold-progress fill — lives inside the "don't move" pill instead of tracing
+ * the frame border, so it can never visually double up with the frame's own
+ * border. Display-only: fed either by observed readiness-tick progress or a
+ * fixed-duration auto fill.
+ */
+const HoldFillBar = ({
+  progress,
+  autoFillMs,
+}: {
+  progress: number | null;
+  autoFillMs: number | null;
+}) => {
+  const fill = useSharedValue(0);
+
+  useEffect(() => {
+    if (autoFillMs != null && autoFillMs > 0) {
+      fill.value = withTiming(1, {
+        duration: autoFillMs,
+        easing: Easing.linear,
+      });
+      return;
+    }
+    const target = Math.min(1, Math.max(0, progress ?? 0));
+    // Slightly longer than the readiness tick so successive updates blend
+    // into one continuous sweep; a tracker reset animates visibly back down.
+    fill.value = withTiming(target, {
+      duration: 220,
+      easing: Easing.out(Easing.quad),
+    });
+  }, [progress, autoFillMs, fill]);
+
+  const style = useAnimatedStyle(() => ({
+    width: `${fill.value * 100}%`,
+  }));
+
+  return (
+    <View style={styles.holdFillTrack}>
+      <Animated.View style={[styles.holdFillBar, style]} />
+    </View>
+  );
+};
+
+/** Single celebratory pulse fired once when the GO state is entered. */
+const GoEntryPulse = () => {
+  const pulse = useSharedValue(0);
+
+  useEffect(() => {
+    pulse.value = withSequence(
+      withTiming(1, { duration: 260, easing: Easing.out(Easing.ease) }),
+      withTiming(0, { duration: 420, easing: Easing.in(Easing.ease) }),
+    );
+  }, [pulse]);
+
+  const style = useAnimatedStyle(() => ({
+    opacity: pulse.value * 0.55,
+    transform: [{ scale: 1 + pulse.value * 0.035 }],
+  }));
+
+  return <Animated.View pointerEvents="none" style={[styles.goPulse, style]} />;
 };
 
 /** Prominent hold-still banner — sits above the frozen circle, not on it. */
@@ -148,6 +225,8 @@ type LidCenterCrossProps = {
   showDetectedCircle: boolean;
   message: string;
   variant: ScanOverlayVariant;
+  holdProgress?: number | null;
+  holdAutoFillMs?: number | null;
 };
 
 /** Animated alignment hint — draws the eye to center the cross. */
@@ -200,8 +279,20 @@ const AlignCrossHint = ({
 
   return (
     <View style={styles.crossHintWrap} pointerEvents="none">
-      <Animated.View style={[styles.alignHintRing, ringStyle]} />
-      <Animated.View style={[styles.alignHintGlow, glowStyle]} />
+      <Animated.View
+        style={[
+          styles.alignHintRing,
+          variant === 'warn' && styles.alignHintRingWarn,
+          ringStyle,
+        ]}
+      />
+      <Animated.View
+        style={[
+          styles.alignHintGlow,
+          variant === 'warn' && styles.alignHintGlowWarn,
+          glowStyle,
+        ]}
+      />
       <Animated.View
         style={[
           styles.crossHintPill,
@@ -218,7 +309,15 @@ const AlignCrossHint = ({
 };
 
 /** Animated hold-still pill — replaces the alignment hint when capture is locked. */
-const HoldStillCrossHint = ({ message }: { message: string }) => {
+const HoldStillCrossHint = ({
+  message,
+  holdProgress = null,
+  holdAutoFillMs = null,
+}: {
+  message: string;
+  holdProgress?: number | null;
+  holdAutoFillMs?: number | null;
+}) => {
   const enter = useSharedValue(0);
   const glowA = useSharedValue(0);
   const glowB = useSharedValue(0);
@@ -269,8 +368,7 @@ const HoldStillCrossHint = ({ message }: { message: string }) => {
   const pillStyle = useAnimatedStyle(() => ({
     transform: [
       {
-        scale:
-          (0.88 + enter.value * 0.12) * (1 + heartbeat.value * 0.045),
+        scale: (0.88 + enter.value * 0.12) * (1 + heartbeat.value * 0.045),
       },
     ],
   }));
@@ -281,6 +379,9 @@ const HoldStillCrossHint = ({ message }: { message: string }) => {
       <Animated.View style={[styles.holdStillGlow, glowAStyle]} />
       <Animated.View style={[styles.holdStillPill, pillStyle]}>
         <Text style={styles.holdStillText}>{message}</Text>
+        {holdProgress != null || holdAutoFillMs != null ? (
+          <HoldFillBar progress={holdProgress} autoFillMs={holdAutoFillMs} />
+        ) : null}
       </Animated.View>
     </View>
   );
@@ -293,6 +394,8 @@ const LidCenterCross = ({
   showDetectedCircle,
   message,
   variant,
+  holdProgress = null,
+  holdAutoFillMs = null,
 }: LidCenterCrossProps) => {
   const lineStyle = [
     styles.crossLine,
@@ -307,8 +410,7 @@ const LidCenterCross = ({
     locked && styles.crossDotLocked,
   ];
 
-  const isAlignHint =
-    !locked && message === SCAN_GUIDE_COPY.crossCenterHint;
+  const isAlignHint = !locked && message === SCAN_GUIDE_COPY.crossCenterHint;
 
   return (
     <View style={styles.crossStack}>
@@ -321,7 +423,11 @@ const LidCenterCross = ({
       {/* Absolutely anchored below the crosshair so changing the text length
           never reflows and shifts the cross from the frame center. */}
       {locked ? (
-        <HoldStillCrossHint message={message} />
+        <HoldStillCrossHint
+          message={message}
+          holdProgress={holdProgress}
+          holdAutoFillMs={holdAutoFillMs}
+        />
       ) : isAlignHint ? (
         <AlignCrossHint message={message} variant={variant} />
       ) : (
@@ -351,13 +457,16 @@ const ScanGuideOverlay = ({
   showAccurateLidCircle = false,
   isLockedCapturing = false,
   phoneTilt = null,
+  goActive = false,
+  holdProgress = null,
+  holdAutoFillMs = null,
 }: ScanGuideOverlayProps) => {
   const isAnalyzing = mode === 'analyzing';
   const isFailed = mode === 'failed';
   const isScanning = mode === 'scanning';
 
-  const isReady =
-    isScanning && (status === 'ready' || isLockedCapturing);
+  const isReady = isScanning && (status === 'ready' || isLockedCapturing);
+  const isGo = isReady && goActive;
   const isWarn =
     isScanning &&
     (status === 'too_far' || status === 'too_close' || status === 'lid_only');
@@ -376,6 +485,9 @@ const ScanGuideOverlay = ({
     if (isFailed) {
       return styles.sceneFrameWarn;
     }
+    if (isGo) {
+      return styles.sceneFrameGo;
+    }
     if (isReady) {
       return styles.sceneFrameReady;
     }
@@ -386,7 +498,7 @@ const ScanGuideOverlay = ({
       return styles.sceneFramePartial;
     }
     return styles.sceneFrameNeutral;
-  }, [isAnalyzing, isFailed, isReady, isWarn, isPartial]);
+  }, [isAnalyzing, isFailed, isGo, isReady, isWarn, isPartial]);
 
   const crossMessage = isReady
     ? SCAN_GUIDE_COPY.holdStillDontMove
@@ -408,7 +520,10 @@ const ScanGuideOverlay = ({
         <View style={styles.sideMask} />
         <View style={styles.guideWrap}>
           <View style={[styles.sceneFrame, frameStyle]}>
-            {isReady || isAnalyzing ? <View style={styles.framePulse} /> : null}
+            {(isReady && !isGo) || isAnalyzing ? (
+              <View style={styles.framePulse} />
+            ) : null}
+            {isGo ? <GoEntryPulse /> : null}
 
             {isAnalyzing ? (
               <View style={styles.centerFill}>
@@ -441,6 +556,8 @@ const ScanGuideOverlay = ({
                     showDetectedCircle={showLidCircle}
                     message={crossMessage}
                     variant={variant}
+                    holdProgress={isGo ? holdProgress : null}
+                    holdAutoFillMs={isGo ? holdAutoFillMs : null}
                   />
                 </View>
 
@@ -521,10 +638,7 @@ export const AccurateLidCircleOverlay = ({
   const pillWidth = ms(180);
   const pillTop = Math.max(
     ms(56),
-    Math.min(
-      SCREEN_HEIGHT - ms(100),
-      lock.cy - lock.radiusPx - ms(40),
-    ),
+    Math.min(SCREEN_HEIGHT - ms(100), lock.cy - lock.radiusPx - ms(40)),
   );
   const pillLeft = Math.max(
     ms(8),
@@ -542,9 +656,7 @@ export const AccurateLidCircleOverlay = ({
           strokeWidth={ms(agreed ? 3.5 : 2.5)}
           strokeDasharray={agreed ? undefined : `${ms(8)} ${ms(6)}`}
           fill={
-            agreed
-              ? 'rgba(255, 255, 255, 0.1)'
-              : 'rgba(255, 255, 255, 0.04)'
+            agreed ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.04)'
           }
         />
       </Svg>
@@ -698,6 +810,9 @@ const styles = StyleSheet.create({
     borderColor: colors.primaryLight,
     backgroundColor: 'transparent',
   },
+  alignHintRingWarn: {
+    borderColor: colors.warningMuted,
+  },
   alignHintGlow: {
     position: 'absolute',
     top: ms(2),
@@ -706,6 +821,9 @@ const styles = StyleSheet.create({
     bottom: ms(2),
     borderRadius: ms(20),
     backgroundColor: colors.primary,
+  },
+  alignHintGlowWarn: {
+    backgroundColor: colors.warning,
   },
   alignHintPill: {
     borderWidth: 2,
@@ -754,6 +872,20 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.28,
     shadowRadius: ms(10),
     elevation: 6,
+  },
+  holdFillTrack: {
+    marginTop: ms(6),
+    width: ms(96),
+    height: ms(4),
+    borderRadius: ms(2),
+    backgroundColor: colors.primaryMuted,
+    overflow: 'hidden',
+    alignSelf: 'center',
+  },
+  holdFillBar: {
+    height: '100%',
+    borderRadius: ms(2),
+    backgroundColor: colors.scanGo,
   },
   holdStillText: {
     fontFamily: fonts.semiBold,
@@ -990,6 +1122,17 @@ const styles = StyleSheet.create({
   sceneFrameReady: {
     borderColor: colors.primary,
     borderWidth: ms(4),
+  },
+  sceneFrameGo: {
+    borderColor: colors.scanGo,
+    borderWidth: ms(4),
+  },
+  goPulse: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: FRAME_RADIUS,
+    borderWidth: ms(3),
+    borderColor: colors.scanGo,
+    backgroundColor: colors.scanGoLight,
   },
   sceneFrameWarn: {
     borderColor: colors.warning,

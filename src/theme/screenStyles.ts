@@ -17,7 +17,7 @@ export const screenStyles = StyleSheet.create({
   },
   screenTitle: {
     fontFamily: fonts.bold,
-    fontSize: ms(34),
+    fontSize: ms(24),
     color: colors.primaryDark,
     letterSpacing: -0.5,
   },
@@ -33,7 +33,7 @@ export const screenStyles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: ms(16),
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.surfaceMuted,
     padding: ms(18),
   },
   cardMuted: {

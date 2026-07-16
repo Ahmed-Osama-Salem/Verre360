@@ -14,6 +14,7 @@ import { logContourExtraction } from './contourExtractionLog';
 import { executeMaskStrategy } from './contourMaskStrategies';
 import { executeRefineMode } from './contourRefineStrategies';
 import { executeRemeasurePolicy } from './contourRemeasureStrategies';
+import { timeStage } from '../scanStagePerf';
 import type {
   ContourAnalysis,
   ContourExtractionPassResult,
@@ -38,16 +39,19 @@ export function runContourExtractionPass(
   },
 ): ContourExtractionPassResult {
   const { cols, rows } = OpenCV.toJSValue(bgr);
-  const gray = createMat(rows, cols, DataTypes.CV_8UC1);
-  OpenCV.invoke('cvtColor', bgr, gray, ColorConversionCodes.COLOR_BGR2GRAY);
+  const { gray, blurred } = timeStage(`contour.${phase}.prep`, () => {
+    const grayMat = createMat(rows, cols, DataTypes.CV_8UC1);
+    OpenCV.invoke('cvtColor', bgr, grayMat, ColorConversionCodes.COLOR_BGR2GRAY);
 
-  const blurred = createMat(rows, cols, DataTypes.CV_8UC1);
-  const blurKsize = OpenCV.createObject(
-    ObjectType.Size,
-    CIRCLE_THRESHOLDS.blurKernelSize,
-    CIRCLE_THRESHOLDS.blurKernelSize,
-  );
-  OpenCV.invoke('GaussianBlur', gray, blurred, blurKsize, 0);
+    const blurredMat = createMat(rows, cols, DataTypes.CV_8UC1);
+    const blurKsize = OpenCV.createObject(
+      ObjectType.Size,
+      CIRCLE_THRESHOLDS.blurKernelSize,
+      CIRCLE_THRESHOLDS.blurKernelSize,
+    );
+    OpenCV.invoke('GaussianBlur', grayMat, blurredMat, blurKsize, 0);
+    return { gray: grayMat, blurred: blurredMat };
+  });
 
   const passCtx: ContourPassContext = {
     gray,
@@ -61,7 +65,9 @@ export function runContourExtractionPass(
     cardScale: options.cardScale,
   };
 
-  const maskResult = executeMaskStrategy({ ...passCtx, toolkit });
+  const maskResult = timeStage(`contour.${phase}.mask`, () =>
+    executeMaskStrategy({ ...passCtx, toolkit }),
+  );
   let { best, runnerUp } = maskResult;
   let maxExpand: number = CIRCLE_THRESHOLDS.lowContrastMaxExpandRatio;
 
@@ -73,13 +79,16 @@ export function runContourExtractionPass(
   }
 
   if (best != null) {
-    const remeasure = executeRemeasurePolicy({
-      ...passCtx,
-      toolkit,
-      best,
-      runnerUp,
-      maxExpand,
-    });
+    const bestForRemeasure = best;
+    const remeasure = timeStage(`contour.${phase}.remeasure`, () =>
+      executeRemeasurePolicy({
+        ...passCtx,
+        toolkit,
+        best: bestForRemeasure,
+        runnerUp,
+        maxExpand,
+      }),
+    );
     if (remeasure != null) {
       best = remeasure.best;
       runnerUp = remeasure.runnerUp;
@@ -91,7 +100,9 @@ export function runContourExtractionPass(
   let refineDiameterPx = initialDiameterPx;
 
   if (best != null && profile.refineMode !== 'none') {
-    refineDiameterPx = executeRefineMode({ ...passCtx, toolkit, best });
+    refineDiameterPx = timeStage(`contour.${phase}.refine`, () =>
+      executeRefineMode({ ...passCtx, toolkit, best: best! }),
+    );
     if (refineDiameterPx !== best.diameterPx && best.diameterPx > 0) {
       const scale = refineDiameterPx / best.diameterPx;
       best.diameterPx = refineDiameterPx;
@@ -104,24 +115,30 @@ export function runContourExtractionPass(
 
   let rimContrast = -1;
   if (best != null) {
-    rimContrast = toolkit.measureRimContrastLuma(
-      gray,
-      cols,
-      rows,
-      best.centerX,
-      best.centerY,
-      best.diameterPx / 2,
+    const bestForContrast = best;
+    rimContrast = timeStage(`contour.${phase}.rimContrast`, () =>
+      toolkit.measureRimContrastLuma(
+        gray,
+        cols,
+        rows,
+        bestForContrast.centerX,
+        bestForContrast.centerY,
+        bestForContrast.diameterPx / 2,
+      ),
     );
   }
 
   let capDiameterPx = refineDiameterPx;
   if (best != null && rimContrast >= 0) {
-    capDiameterPx = executeContourCapMode({
-      ...passCtx,
-      toolkit,
-      diameterPx: best.diameterPx,
-      rimContrast,
-    });
+    const bestForCap = best;
+    capDiameterPx = timeStage(`contour.${phase}.cap`, () =>
+      executeContourCapMode({
+        ...passCtx,
+        toolkit,
+        diameterPx: bestForCap.diameterPx,
+        rimContrast,
+      }),
+    );
     if (capDiameterPx < best.diameterPx) {
       toolkit.scaleContourMetrics(best, capDiameterPx);
     }

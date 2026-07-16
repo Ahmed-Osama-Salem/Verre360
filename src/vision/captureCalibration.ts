@@ -269,7 +269,7 @@ export const SCAN_CAPTURE_READINESS = {
  */
 export const PHONE_TILT = {
   /** Lateral gravity fraction above this → phone not parallel. Tune on device. */
-  maxLateralGravityFraction: 0.05,
+  maxLateralGravityFraction: 0.06,
   /** Accelerometer sample interval (ms). */
   sampleIntervalMs: 100,
   /** Consecutive parallel samples before live gate opens. */

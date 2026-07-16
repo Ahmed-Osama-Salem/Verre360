@@ -1,5 +1,12 @@
 import React, { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  TextStyle,
+  View,
+  ViewStyle,
+} from 'react-native';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { ms, s } from '../theme/scale';
@@ -13,34 +20,44 @@ type ScreenHeaderProps = {
   titleStyle?: TextStyle;
 };
 
-const ScreenHeader = ({ title, onBack, right, style, titleStyle }: ScreenHeaderProps) => {
+const ScreenHeader = ({
+  title,
+  onBack,
+  right,
+  style,
+  titleStyle,
+}: ScreenHeaderProps) => {
   if (onBack) {
     return (
       <View style={[styles.row, style]}>
-        <Pressable
-          onPress={onBack}
-          style={styles.backButton}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-        >
-          <Text style={styles.backChevron}>‹</Text>
-          <Text style={styles.backLabel}>Back</Text>
-        </Pressable>
+        <View style={styles.sideSpacer}>
+          <Pressable
+            onPress={onBack}
+            style={styles.backButton}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+          >
+            <Text style={styles.backChevron}>‹</Text>
+          </Pressable>
+        </View>
         <Text
           style={[styles.centeredTitle, screenStyles.screenTitle, titleStyle]}
           numberOfLines={1}
         >
           {title}
         </Text>
-        <View style={styles.sideSpacer}>{right}</View>
+        <View style={[styles.sideSpacer, styles.sideSpacerRight]}>{right}</View>
       </View>
     );
   }
 
   return (
     <View style={[styles.row, style]}>
-      <Text style={[screenStyles.screenTitle, styles.mainTitle]} numberOfLines={1}>
+      <Text
+        style={[screenStyles.screenTitle, styles.mainTitle]}
+        numberOfLines={1}
+      >
         {title}
       </Text>
       {right ? <View style={styles.right}>{right}</View> : null}
@@ -79,13 +96,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: ms(2),
     minHeight: ms(40),
+    minWidth: ms(40),
+    justifyContent: 'center',
     paddingHorizontal: ms(10),
     paddingVertical: ms(6),
     borderRadius: ms(20),
     borderWidth: 1,
     borderColor: colors.primaryLight,
     backgroundColor: colors.primaryMuted,
-    marginRight: ms(8),
   },
   backChevron: {
     fontFamily: fonts.regular,
@@ -101,6 +119,9 @@ const styles = StyleSheet.create({
   },
   sideSpacer: {
     minWidth: ms(72),
+    alignItems: 'flex-start',
+  },
+  sideSpacerRight: {
     alignItems: 'flex-end',
   },
 });

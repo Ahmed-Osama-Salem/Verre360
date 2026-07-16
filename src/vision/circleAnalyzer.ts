@@ -55,6 +55,13 @@ import {
   type ScanContourDebug,
 } from './scanContourDebug';
 import { logAnalysisPath, logOverlayBuilt, logRawPixelBuffer } from './scanOverlayDiagnostics';
+import {
+  getStagePerf,
+  markStage,
+  resetStagePerf,
+  timeStage,
+  type ScanStageTiming,
+} from './scanStagePerf';
 
 export type { PhotoOrientation, ScanContourDebug } from './scanContourDebug';
 
@@ -145,6 +152,8 @@ export type CircleScanResult = {
   contourDebug?: ScanContourDebug;
   /** Contour pipeline stages for dev diagnostics (initial → refine → cap). */
   extractionDiagnostics?: ContourExtractionDiagnostics;
+  /** Per-stage wall-clock breakdown (decode/card/contour/.../overlay), dev-only. */
+  perfStages?: ScanStageTiming[];
 };
 
 function computeConfidence(circularity: number, aspectRatio: number): number {
@@ -181,12 +190,12 @@ function runPipelineFromBgr(
     OpenCV.clearBuffers();
     return decodeFailureResult();
   }
-  const scaled = downscaleIfNeeded(bgr);
+  const scaled = timeStage('downscale', () => downscaleIfNeeded(bgr));
   const scaledMeta = OpenCV.toJSValue(scaled);
 
   let cardScale: CardScale | null = null;
   try {
-    cardScale = detectCardScale(scaled);
+    cardScale = timeStage('cardDetect', () => detectCardScale(scaled));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (isScanLogVerbose()) {
@@ -199,12 +208,16 @@ function runPipelineFromBgr(
   }
 
   // Primary pass: the center crop keeps background clutter out of the search.
-  let chosenCrop = cropCenterRoi(scaled, CIRCLE_THRESHOLDS.roiWidthRatio);
-  let { result, analysis } = analyzeMat(
-    chosenCrop.cropped,
-    chosenCrop.roiArea,
-    cardScale,
-    analyzeOptions,
+  let chosenCrop = timeStage('crop', () =>
+    cropCenterRoi(scaled, CIRCLE_THRESHOLDS.roiWidthRatio),
+  );
+  let { result, analysis } = timeStage('analyzeMat', () =>
+    analyzeMat(
+      chosenCrop.cropped,
+      chosenCrop.roiArea,
+      cardScale,
+      analyzeOptions,
+    ),
   );
 
   // Fallback for large lids (e.g. J): a lid that shares the frame with the card
@@ -216,11 +229,8 @@ function runPipelineFromBgr(
       scaled,
       CIRCLE_THRESHOLDS.roiWidthRatioFallback,
     );
-    const wideOut = analyzeMat(
-      wideCrop.cropped,
-      wideCrop.roiArea,
-      cardScale,
-      analyzeOptions,
+    const wideOut = timeStage('analyzeMatFallback', () =>
+      analyzeMat(wideCrop.cropped, wideCrop.roiArea, cardScale, analyzeOptions),
     );
     if (wideOut.result.isCircular) {
       if (isScanLogVerbose()) {
@@ -235,27 +245,30 @@ function runPipelineFromBgr(
   // All Mat work is done; free everything before building the JS-only overlay.
   OpenCV.clearBuffers();
 
-  if (analysis != null && analysis.chosen != null && result.isCircular) {
-    const overlay = buildScanContourDebug({
-      imageWidth: orig.cols,
-      imageHeight: orig.rows,
-      scaledWidth: scaledMeta.cols,
-      scaledHeight: scaledMeta.rows,
-      cropX: chosenCrop.cropX,
-      cropY: chosenCrop.cropY,
-      roiSize: chosenCrop.roiSize,
-      chosen: analysis.chosen,
-      runnerUp:
-        __DEV__ || isScanLogVerbose() ? analysis.runnerUp : null,
-      rejected:
-        __DEV__ || isScanLogVerbose() ? analysis.rejected : null,
-      maskUsed:
-        analysis.maskUsed === 'strict' ? 'strict' : 'sensitive',
-      rawDiameterMm: result.rawDiameterMm,
-      correctedDiameterMm: result.diameterMm,
-      orientation: debugContext?.orientation ?? 'up',
-      captureOrientation: debugContext?.captureOrientation,
-    });
+  const chosenMetrics = analysis?.chosen;
+  if (analysis != null && chosenMetrics != null && result.isCircular) {
+    const overlay = timeStage('overlay', () =>
+      buildScanContourDebug({
+        imageWidth: orig.cols,
+        imageHeight: orig.rows,
+        scaledWidth: scaledMeta.cols,
+        scaledHeight: scaledMeta.rows,
+        cropX: chosenCrop.cropX,
+        cropY: chosenCrop.cropY,
+        roiSize: chosenCrop.roiSize,
+        chosen: chosenMetrics,
+        runnerUp:
+          __DEV__ || isScanLogVerbose() ? analysis.runnerUp : null,
+        rejected:
+          __DEV__ || isScanLogVerbose() ? analysis.rejected : null,
+        maskUsed:
+          analysis.maskUsed === 'strict' ? 'strict' : 'sensitive',
+        rawDiameterMm: result.rawDiameterMm,
+        correctedDiameterMm: result.diameterMm,
+        orientation: debugContext?.orientation ?? 'up',
+        captureOrientation: debugContext?.captureOrientation,
+      }),
+    );
     result.scanOverlay = overlay;
     if (__DEV__ || isScanLogVerbose()) {
       result.contourDebug = overlay;
@@ -1410,15 +1423,11 @@ function analyzeMat(
   cardScale: CardScale | null,
   options?: AnalyzeMatOptions,
 ): { result: CircleScanResult; analysis: ContourAnalysis | null } {
-  const extraction = runContourExtractionPipeline(
-    CONTOUR_TOOLKIT,
-    bgr,
-    roiArea,
-    cardScale,
-    {
+  const extraction = timeStage('contourPipeline', () =>
+    runContourExtractionPipeline(CONTOUR_TOOLKIT, bgr, roiArea, cardScale, {
       sceneMode: options?.sceneMode,
       liveLidFillRatio: options?.liveLidFillRatio,
-    },
+    }),
   );
 
   const { best, analysis } = extraction;
@@ -1440,11 +1449,13 @@ function analyzeMat(
   const { cols, rows } = OpenCV.toJSValue(bgr);
   const rimContrast = extraction.rimContrastLuma;
 
-  const result = buildSuccessResult(best, cols, rows, cardScale, {
-    rimContrastLuma: rimContrast >= 0 ? rimContrast : undefined,
-    sceneMode: options?.sceneMode,
-    reflectiveMaskUsed: extraction.reflectiveMaskUsed,
-  });
+  const result = timeStage('buildResult', () =>
+    buildSuccessResult(best, cols, rows, cardScale, {
+      rimContrastLuma: rimContrast >= 0 ? rimContrast : undefined,
+      sceneMode: options?.sceneMode,
+      reflectiveMaskUsed: extraction.reflectiveMaskUsed,
+    }),
+  );
   if (rimContrast >= 0) {
     result.rimContrastLuma = Math.round(rimContrast * 10) / 10;
     result.lowContrast = rimContrast < CIRCLE_THRESHOLDS.minRimContrast;
@@ -1565,8 +1576,10 @@ function analyzeJpegBytesOnDisplayGrid(
   }
 
   try {
-    const base64 = arrayBufferToBase64(jpegBytes);
-    const src = OpenCV.base64ToMat(base64);
+    const base64 = timeStage('base64Encode', () =>
+      arrayBufferToBase64(jpegBytes),
+    );
+    const src = timeStage('base64ToMat', () => OpenCV.base64ToMat(base64));
     let meta: { cols: number; rows: number };
 
     try {
@@ -1583,7 +1596,7 @@ function analyzeJpegBytesOnDisplayGrid(
 
     let bgr = src;
     if (isSensorBufferLayout(meta.cols, meta.rows, displayWidth, displayHeight)) {
-      bgr = rotateMatToDisplayGrid(src, orientation);
+      bgr = timeStage('rotate', () => rotateMatToDisplayGrid(src, orientation));
     }
 
     return runPipelineFromBgr(bgr, debugContext, analyzeOptions);
@@ -1633,8 +1646,13 @@ export async function analyzeCircleFromCapturedPhoto(
     captureOrientation: photo.orientation,
   };
 
+  resetStagePerf();
   try {
+    const fileReadStartMs = __DEV__ ? Date.now() : 0;
     const fileBytes = await photo.getFileDataAsync();
+    if (__DEV__) {
+      markStage('fileRead', Date.now() - fileReadStartMs);
+    }
     if (isJpegBytes(fileBytes) || photo.containerFormat === 'jpeg') {
       if (__DEV__) {
         logAnalysisPath('jpeg-bytes');
@@ -1648,6 +1666,9 @@ export async function analyzeCircleFromCapturedPhoto(
         analyzeOptions,
       );
       if (!jpegResult.failureReason?.includes('Could not decode')) {
+        if (__DEV__) {
+          jpegResult.perfStages = getStagePerf();
+        }
         return jpegResult;
       }
     }

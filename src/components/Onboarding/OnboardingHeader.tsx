@@ -14,16 +14,19 @@ const OnboardingHeader = ({ onSkip }: OnboardingHeaderProps) => {
   return (
     <Animated.View entering={FadeIn.duration(400)} style={styles.header}>
       <View style={styles.brandRow}>
-        <Image
+        {/* <Image
           source={require('../../Assets/images/verre_logo.png')}
           style={styles.logo}
-        />
+        /> */}
         <Text style={styles.brandName}>Verre 360</Text>
       </View>
       <Pressable
         onPress={onSkip}
         hitSlop={12}
-        style={({ pressed }) => [styles.skipButton, pressed && styles.skipPressed]}
+        style={({ pressed }) => [
+          styles.skipButton,
+          pressed && styles.skipPressed,
+        ]}
         accessibilityRole="button"
         accessibilityLabel="Skip onboarding"
       >

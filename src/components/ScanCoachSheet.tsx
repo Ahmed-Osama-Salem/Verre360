@@ -1,11 +1,5 @@
-import React, { useState } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import React from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -15,10 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SCAN_GUIDE_COPY } from '../copy/scanGuideCopy';
-import ScanCoachSurfaceTips from './ScanCoachSurfaceTips';
-import ScanAlignDemo from './ScanAlignDemo';
 import ScanSetupCompare from './ScanSetupCompare';
-import ScanSuccessDemo from './ScanSuccessDemo';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { ms } from '../theme/scale';
@@ -27,17 +18,8 @@ type ScanCoachSheetProps = {
   onStart: () => void;
 };
 
-type CoachPage = 0 | 1 | 2;
-
-const PAGE_LABELS = [
-  SCAN_GUIDE_COPY.coachPageLabelSetup,
-  SCAN_GUIDE_COPY.coachPageLabelAlign,
-  SCAN_GUIDE_COPY.coachPageLabelDemo,
-] as const;
-
 const ScanCoachSheet = ({ onStart }: ScanCoachSheetProps) => {
   const insets = useSafeAreaInsets();
-  const [coachPage, setCoachPage] = useState<CoachPage>(0);
   const buttonGlow = useSharedValue(0.35);
 
   React.useEffect(() => {
@@ -55,40 +37,6 @@ const ScanCoachSheet = ({ onStart }: ScanCoachSheetProps) => {
     shadowOpacity: buttonGlow.value,
   }));
 
-  const isLastPage = coachPage === 2;
-  const pageLabel = PAGE_LABELS[coachPage];
-  const title =
-    coachPage === 0
-      ? SCAN_GUIDE_COPY.coachTitle
-      : coachPage === 1
-        ? SCAN_GUIDE_COPY.coachAlignPageTitle
-        : SCAN_GUIDE_COPY.coachDemoPageTitle;
-  const subtitle =
-    coachPage === 0
-      ? SCAN_GUIDE_COPY.coachSubtitle
-      : coachPage === 1
-        ? SCAN_GUIDE_COPY.coachAlignPageSubtitle
-        : SCAN_GUIDE_COPY.coachDemoPageSubtitle;
-  const primaryLabel = isLastPage
-    ? SCAN_GUIDE_COPY.coachButton
-    : coachPage === 1
-      ? SCAN_GUIDE_COPY.coachNextButtonDemo
-      : SCAN_GUIDE_COPY.coachNextButton;
-
-  const handlePrimaryPress = () => {
-    if (isLastPage) {
-      onStart();
-      return;
-    }
-    setCoachPage((coachPage + 1) as CoachPage);
-  };
-
-  const handleBack = () => {
-    if (coachPage > 0) {
-      setCoachPage((coachPage - 1) as CoachPage);
-    }
-  };
-
   return (
     <View style={styles.backdrop}>
       <View
@@ -102,74 +50,28 @@ const ScanCoachSheet = ({ onStart }: ScanCoachSheetProps) => {
       >
         <View style={styles.handle} />
 
-        <View style={styles.pageHeader}>
-          <View style={styles.pageTabs}>
-            {([0, 1, 2] as const).map((page, index) => (
-              <React.Fragment key={page}>
-                {index > 0 ? <View style={styles.pageTabLine} /> : null}
-                <View
-                  style={[
-                    styles.pageTab,
-                    coachPage === page && styles.pageTabActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.pageTabText,
-                      coachPage === page && styles.pageTabTextActive,
-                    ]}
-                  >
-                    {page + 1}
-                  </Text>
-                </View>
-              </React.Fragment>
-            ))}
-          </View>
-          <Text style={styles.pageLabel}>{pageLabel}</Text>
-        </View>
-
         <ScrollView
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.introTitle}>{title}</Text>
-          <Text style={styles.introSubtitle}>{subtitle}</Text>
+          <Text style={styles.introTitle}>{SCAN_GUIDE_COPY.coachTitle}</Text>
+          <Text style={styles.introSubtitle}>
+            {SCAN_GUIDE_COPY.coachSubtitle}
+          </Text>
 
-          {coachPage === 0 ? (
-            <>
-              <ScanSetupCompare />
-              <ScanCoachSurfaceTips />
-            </>
-          ) : null}
-
-          {coachPage === 1 ? <ScanAlignDemo step={2} isolated /> : null}
-
-          {coachPage === 2 ? <ScanSuccessDemo step={3} isolated /> : null}
+          <ScanSetupCompare />
         </ScrollView>
 
         <Animated.View style={[styles.buttonWrap, buttonStyle]}>
-          {coachPage > 0 ? (
-            <TouchableOpacity
-              style={styles.backButton}
-              onPress={handleBack}
-              accessibilityLabel="Go back one step"
-              activeOpacity={0.88}
-            >
-              <Text style={styles.backButtonText}>
-                {SCAN_GUIDE_COPY.coachBackButton}
-              </Text>
-            </TouchableOpacity>
-          ) : null}
-
           <TouchableOpacity
             style={styles.startButton}
-            onPress={handlePrimaryPress}
-            accessibilityLabel={
-              isLastPage ? 'Continue to camera' : 'Continue to next step'
-            }
+            onPress={onStart}
+            accessibilityLabel="Continue to camera"
             activeOpacity={0.88}
           >
-            <Text style={styles.startButtonText}>{primaryLabel}</Text>
+            <Text style={styles.startButtonText}>
+              {SCAN_GUIDE_COPY.coachButton}
+            </Text>
           </TouchableOpacity>
         </Animated.View>
       </View>
@@ -201,51 +103,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border,
     marginBottom: ms(10),
   },
-  pageHeader: {
-    alignItems: 'center',
-    marginBottom: ms(16),
-    gap: ms(8),
-  },
-  pageTabs: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ms(6),
-  },
-  pageTab: {
-    width: ms(34),
-    height: ms(34),
-    borderRadius: ms(17),
-    borderWidth: 2,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-  },
-  pageTabActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryMuted,
-  },
-  pageTabText: {
-    fontFamily: fonts.semiBold,
-    fontSize: ms(14),
-    color: colors.textMuted,
-  },
-  pageTabTextActive: {
-    color: colors.primaryDark,
-  },
-  pageTabLine: {
-    width: ms(18),
-    height: 2,
-    backgroundColor: colors.border,
-    borderRadius: 1,
-  },
-  pageLabel: {
-    fontFamily: fonts.semiBold,
-    fontSize: ms(12),
-    color: colors.primary,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
   content: {
     paddingBottom: ms(12),
   },
@@ -272,15 +129,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     shadowRadius: ms(12),
     elevation: 4,
-  },
-  backButton: {
-    alignItems: 'center',
-    paddingVertical: ms(4),
-  },
-  backButtonText: {
-    fontFamily: fonts.medium,
-    fontSize: ms(14),
-    color: colors.textSecondary,
   },
   startButton: {
     backgroundColor: colors.primary,

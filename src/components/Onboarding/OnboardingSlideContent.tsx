@@ -31,6 +31,19 @@ type OnboardingSlideContentProps = {
   scrollProgress: SharedValue<number>;
 };
 
+const renderTitle = (title: string, highlight?: string) => {
+  if (!highlight) return title;
+  const index = title.indexOf(highlight);
+  if (index === -1) return title;
+  return (
+    <>
+      {title.slice(0, index)}
+      <Text style={styles.titleHighlight}>{highlight}</Text>
+      {title.slice(index + highlight.length)}
+    </>
+  );
+};
+
 const OnboardingSlideContent = ({
   slide,
   index,
@@ -41,9 +54,6 @@ const OnboardingSlideContent = ({
   const isActive = pageIndex === index;
   const isWelcome = slide.variant === 'welcome';
 
-  const enterOpacity = useSharedValue(isActive && !isWelcome ? 1 : 0);
-  const enterY = useSharedValue(isActive && !isWelcome ? 0 : 24);
-
   const eyebrowOpacity = useSharedValue(0);
   const eyebrowY = useSharedValue(20);
   const titleOpacity = useSharedValue(0);
@@ -53,8 +63,6 @@ const OnboardingSlideContent = ({
 
   useEffect(() => {
     if (!isActive) {
-      enterOpacity.value = 0;
-      enterY.value = 24;
       eyebrowOpacity.value = 0;
       eyebrowY.value = 20;
       titleOpacity.value = 0;
@@ -64,23 +72,23 @@ const OnboardingSlideContent = ({
       return;
     }
 
-    if (isWelcome) {
-      eyebrowOpacity.value = withDelay(380, withTiming(1, { duration: 400 }));
-      eyebrowY.value = withDelay(380, withSpring(0, { damping: 16, stiffness: 140 }));
-      titleOpacity.value = withDelay(520, withTiming(1, { duration: 450 }));
-      titleY.value = withDelay(520, withSpring(0, { damping: 15, stiffness: 130 }));
-      bodyOpacity.value = withDelay(680, withTiming(1, { duration: 450 }));
-      bodyY.value = withDelay(680, withSpring(0, { damping: 16, stiffness: 140 }));
-      return;
-    }
-
-    enterOpacity.value = withSpring(1, { damping: 16, stiffness: 140 });
-    enterY.value = withSpring(0, { damping: 16, stiffness: 140 });
+    eyebrowOpacity.value = withDelay(380, withTiming(1, { duration: 400 }));
+    eyebrowY.value = withDelay(
+      380,
+      withSpring(0, { damping: 16, stiffness: 140 }),
+    );
+    titleOpacity.value = withDelay(520, withTiming(1, { duration: 450 }));
+    titleY.value = withDelay(
+      520,
+      withSpring(0, { damping: 15, stiffness: 130 }),
+    );
+    bodyOpacity.value = withDelay(680, withTiming(1, { duration: 450 }));
+    bodyY.value = withDelay(
+      680,
+      withSpring(0, { damping: 16, stiffness: 140 }),
+    );
   }, [
     isActive,
-    isWelcome,
-    enterOpacity,
-    enterY,
     eyebrowOpacity,
     eyebrowY,
     titleOpacity,
@@ -88,11 +96,6 @@ const OnboardingSlideContent = ({
     bodyOpacity,
     bodyY,
   ]);
-
-  const textStyle = useAnimatedStyle(() => ({
-    opacity: enterOpacity.value,
-    transform: [{ translateY: enterY.value }],
-  }));
 
   const eyebrowStyle = useAnimatedStyle(() => ({
     opacity: eyebrowOpacity.value,
@@ -111,7 +114,8 @@ const OnboardingSlideContent = ({
 
   const imageParallax = useAnimatedStyle(() => {
     const offset = (scrollProgress.value - index) * width * 0.15;
-    const scale = 0.94 + Math.max(0, 1 - Math.abs(scrollProgress.value - index)) * 0.06;
+    const scale =
+      0.94 + Math.max(0, 1 - Math.abs(scrollProgress.value - index)) * 0.06;
     return {
       transform: [{ translateX: -offset }, { scale }],
     };
@@ -139,19 +143,13 @@ const OnboardingSlideContent = ({
           {slide.eyebrow}
         </Animated.Text>
       ) : null}
-      <Animated.Text style={[styles.title, titleStyle]}>{slide.title}</Animated.Text>
-      <Animated.Text style={[styles.body, bodyStyle]}>{slide.body}</Animated.Text>
+      <Animated.Text style={[styles.title, titleStyle]}>
+        {renderTitle(slide.title, slide.titleHighlight)}
+      </Animated.Text>
+      <Animated.Text style={[styles.body, bodyStyle]}>
+        {slide.body}
+      </Animated.Text>
     </View>
-  );
-
-  const defaultText = (
-    <Animated.View style={[styles.textBlock, textStyle]}>
-      {slide.eyebrow ? (
-        <Text style={styles.eyebrow}>{slide.eyebrow}</Text>
-      ) : null}
-      <Text style={styles.title}>{slide.title}</Text>
-      <Text style={styles.body}>{slide.body}</Text>
-    </Animated.View>
   );
 
   return (
@@ -162,7 +160,7 @@ const OnboardingSlideContent = ({
       bounces={false}
     >
       {hero}
-      {isWelcome ? welcomeText : defaultText}
+      {welcomeText}
     </ScrollView>
   );
 };
@@ -176,6 +174,7 @@ const styles = StyleSheet.create({
   pageContent: {
     paddingHorizontal: ms(24),
     paddingBottom: ms(8),
+    flex: 1,
   },
   imageWrap: {
     width: '100%',
@@ -207,6 +206,7 @@ const styles = StyleSheet.create({
   textBlock: {
     alignItems: 'center',
     paddingHorizontal: ms(4),
+    justifyContent: 'flex-end',
   },
   eyebrow: {
     fontFamily: fonts.medium,
@@ -221,9 +221,13 @@ const styles = StyleSheet.create({
     fontSize: ms(30),
     lineHeight: ms(36),
     marginBottom: ms(14),
+    textAlign: 'center',
   },
   body: {
     ...typography.heroSubtitle,
     textAlign: 'center',
+  },
+  titleHighlight: {
+    color: colors.primary,
   },
 });

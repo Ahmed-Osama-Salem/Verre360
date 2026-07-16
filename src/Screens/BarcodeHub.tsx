@@ -11,7 +11,7 @@ import {
   AnimatedKeypadIcon,
   AnimatedLidScanIcon,
 } from '../components/barcode/BarcodeHubIcons';
-import BarcodeProgressStrip from '../components/barcode/BarcodeProgressStrip';
+// import BarcodeProgressStrip from '../components/barcode/BarcodeProgressStrip';
 import ScreenHeader from '../components/ScreenHeader';
 import type { MainTabParamList, ScanFlowParamList } from '../Navigation/types';
 import { SCAN_GUIDE_COPY } from '../copy/scanGuideCopy';
@@ -48,12 +48,12 @@ const BarcodeHub = () => {
           { paddingBottom: insets.bottom + ms(24) },
         ]}
       >
-        <BarcodeProgressStrip
+        {/* <BarcodeProgressStrip
           activeIndex={0}
           headline={SCAN_GUIDE_COPY.barcodeHubHeadline}
-        />
+        /> */}
 
-        <Text style={styles.helper}>{SCAN_GUIDE_COPY.barcodeHubSubtitle}</Text>
+        {/* <Text style={styles.helper}>{SCAN_GUIDE_COPY.barcodeHubSubtitle}</Text> */}
 
         <View style={styles.cardList}>
           <BarcodeHubCard
@@ -92,6 +92,7 @@ export default BarcodeHub;
 const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: SCREEN_HORIZONTAL_PADDING,
+    paddingTop: ms(16),
     gap: ms(16),
   },
   helper: {

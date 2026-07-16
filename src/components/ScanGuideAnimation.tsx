@@ -17,7 +17,7 @@ import { SCAN_GUIDE_STEPS } from './scanCoachContent';
 
 export { SCAN_GUIDE_STEPS } from './scanCoachContent';
 
-const SCAN_GUIDE = require('../Assets/images/scan_guide_2.png');
+const SCAN_GUIDE = require('../Assets/images/lidCardScan.png');
 
 const STEP_MS = 3200;
 

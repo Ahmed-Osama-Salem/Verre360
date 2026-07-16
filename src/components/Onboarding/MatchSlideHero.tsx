@@ -22,7 +22,6 @@ import { typography } from '../../theme/typography';
 
 const PHASE_MS = 3600;
 const DEMO_PRODUCT = getLidProductImage('D');
-const MEASURE_BLOCK_HEIGHT = mvs(168);
 
 type MatchSlideHeroProps = {
   active: boolean;
@@ -211,16 +210,7 @@ const MatchSlideHero = ({ active }: MatchSlideHeroProps) => {
 
         <View style={styles.divider} />
 
-        {isScan ? (
-          <View style={styles.measureBlock}>
-            <Animated.View style={[styles.measureRingWrap, ringStyle]}>
-              <View style={styles.measureRing}>
-                <Text style={styles.scanCheck}>✓</Text>
-                <Text style={styles.diameterHint}>Lid recognized</Text>
-              </View>
-            </Animated.View>
-          </View>
-        ) : (
+        <View style={styles.previewBody}>
           <Animated.View style={[styles.resultBlock, resultStyle]}>
             <View style={styles.matchBadge}>
               <Text style={styles.matchBadgeText}>
@@ -252,20 +242,29 @@ const MatchSlideHero = ({ active }: MatchSlideHeroProps) => {
               </View>
             </View>
 
-            {isDesign ? (
-              <Animated.View
-                style={[styles.orderButtonWrap, orderButtonStyle]}
-                pointerEvents="none"
-              >
-                <View style={styles.orderDivider} />
-                <View style={[screenStyles.primaryButton, styles.confirmButton]}>
-                  <Text style={screenStyles.primaryButtonText}>Design your lid</Text>
-                  <Text style={styles.confirmArrow}>→</Text>
+            <Animated.View
+              style={[styles.orderButtonWrap, orderButtonStyle]}
+              pointerEvents="none"
+            >
+              <View style={styles.orderDivider} />
+              <View style={[screenStyles.primaryButton, styles.confirmButton]}>
+                <Text style={screenStyles.primaryButtonText}>Design your lid</Text>
+                <Text style={styles.confirmArrow}>→</Text>
+              </View>
+            </Animated.View>
+          </Animated.View>
+
+          {isScan ? (
+            <View style={[styles.measureBlock, StyleSheet.absoluteFill]}>
+              <Animated.View style={[styles.measureRingWrap, ringStyle]}>
+                <View style={styles.measureRing}>
+                  <Text style={styles.scanCheck}>✓</Text>
+                  <Text style={styles.diameterHint}>Lid recognized</Text>
                 </View>
               </Animated.View>
-            ) : null}
-          </Animated.View>
-        )}
+            </View>
+          ) : null}
+        </View>
 
         <View style={styles.divider} />
 
@@ -367,10 +366,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border,
     marginVertical: ms(14),
   },
+  previewBody: {
+    position: 'relative',
+  },
   measureBlock: {
-    height: MEASURE_BLOCK_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.surface,
   },
   measureRingWrap: {
     alignItems: 'center',

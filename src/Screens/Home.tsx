@@ -22,6 +22,13 @@ import { ms, mvs } from '../theme/scale';
 import { screenStyles, SCREEN_HORIZONTAL_PADDING } from '../theme/screenStyles';
 import { typography } from '../theme/typography';
 import { SCAN_GUIDE_COPY } from '../copy/scanGuideCopy';
+import LidCardTiltSensor from '../components/LidCardTiltSensor';
+import {
+  BarcodeScanIcon,
+  DesignSwatchIcon,
+  JarIdentifyIcon,
+  LidScanIcon,
+} from '../components/icons/HowItWorksIcons';
 
 type Navigation = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'Home'>,
@@ -33,21 +40,25 @@ const HOW_IT_WORKS_STEPS = [
     step: '1',
     title: SCAN_GUIDE_COPY.homeStep1Title,
     description: SCAN_GUIDE_COPY.homeStep1Body,
+    Icon: BarcodeScanIcon,
   },
   {
     step: '2',
     title: SCAN_GUIDE_COPY.homeStep2Title,
     description: SCAN_GUIDE_COPY.homeStep2Body,
+    Icon: JarIdentifyIcon,
   },
   {
     step: '3',
     title: SCAN_GUIDE_COPY.homeStep3Title,
     description: SCAN_GUIDE_COPY.homeStep3Body,
+    Icon: LidScanIcon,
   },
   {
     step: '4',
     title: SCAN_GUIDE_COPY.homeStep4Title,
     description: SCAN_GUIDE_COPY.homeStep4Body,
+    Icon: DesignSwatchIcon,
   },
 ] as const;
 
@@ -92,46 +103,55 @@ const Home = () => {
         />
 
         <View style={styles.heroCard}>
-          <Image
-            source={require('../Assets/images/verre_logo.png')}
-            style={styles.heroLogo}
-            resizeMode="contain"
-          />
-          <Text style={styles.heroTitle}>Find your perfect lid</Text>
-          <Text style={styles.heroSubtitle}>
-            {SCAN_GUIDE_COPY.homeHeroSubtitle}
-          </Text>
-          <TouchableOpacity
-            style={screenStyles.primaryButton}
-            onPress={startScan}
-            activeOpacity={0.85}
+          <View
+            style={{
+              flex: 1,
+            }}
           >
-            <Text style={screenStyles.primaryButtonText}>Start scanning</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.previewCard}>
-          <Image
-            source={require('../Assets/images/scan.png')}
-            style={styles.previewImage}
-            resizeMode="cover"
-          />
-          <View style={styles.previewBadge}>
-            <Text style={styles.previewBadgeText}>Live scan preview</Text>
+            <Text style={styles.heroTitle}>
+              Find Your{' '}
+              <Text style={styles.heroTitleHighlight}>Perfect Lid</Text>
+            </Text>
+            <Text style={styles.heroSubtitle}>
+              {SCAN_GUIDE_COPY.homeHeroSubtitle}
+            </Text>
+            <TouchableOpacity
+              style={[
+                screenStyles.primaryButton,
+                { maxWidth: '70%', alignSelf: 'center' },
+              ]}
+              onPress={startScan}
+              activeOpacity={0.85}
+            >
+              <Text style={screenStyles.primaryButtonText}>Start scanning</Text>
+            </TouchableOpacity>
+            <LidCardTiltSensor />
           </View>
         </View>
 
-        <Text style={screenStyles.sectionEyebrow}>How it works</Text>
-        <Text style={styles.sectionTitle}>Four simple steps</Text>
-        <Text style={styles.sectionSubtitle}>
-          From barcode to a custom replacement lid in under a minute.
+        <Text
+          style={{
+            fontFamily: fonts.bold,
+            fontSize: ms(24),
+            lineHeight: ms(30),
+            marginTop: ms(10),
+            marginBottom: ms(20),
+            color: colors.primaryDark,
+            // letterSpacing: -0.5,
+            textAlign: 'center',
+          }}
+        >
+          How it works
         </Text>
 
         <View style={styles.stepsList}>
           {HOW_IT_WORKS_STEPS.map(item => (
             <View key={item.step} style={styles.stepCard}>
-              <View style={styles.stepNumber}>
-                <Text style={styles.stepNumberText}>{item.step}</Text>
+              <View style={styles.stepIcon}>
+                <item.Icon size={ms(26)} />
+                <View style={styles.stepBadge}>
+                  <Text style={styles.stepBadgeText}>{item.step}</Text>
+                </View>
               </View>
               <View style={styles.stepBody}>
                 <Text style={styles.stepTitle}>{item.title}</Text>
@@ -141,7 +161,7 @@ const Home = () => {
           ))}
         </View>
 
-        <View style={[screenStyles.card, styles.footerCard]}>
+        {/* <View style={[screenStyles.card, styles.footerCard]}>
           <Text style={styles.footerTitle}>Sustainable replacement lids</Text>
           <Text style={styles.footerText}>
             Scan or enter your jar’s barcode first — we match your jar, then you
@@ -154,7 +174,7 @@ const Home = () => {
           >
             <Text style={screenStyles.secondaryButtonText}>Start scanning</Text>
           </TouchableOpacity>
-        </View>
+        </View> */}
       </ScrollView>
     </View>
   );
@@ -169,7 +189,7 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: 0,
-    marginBottom: ms(14),
+    // marginBottom: ms(14),
   },
   heroCard: {
     ...screenStyles.card,
@@ -191,13 +211,16 @@ const styles = StyleSheet.create({
     ...typography.heroSubtitle,
     marginBottom: ms(20),
   },
+  heroTitleHighlight: {
+    color: colors.primary,
+  },
   previewCard: {
     ...screenStyles.cardMuted,
-    marginBottom: ms(24),
+    marginTop: ms(24),
   },
   previewImage: {
     width: '100%',
-    height: mvs(280),
+    height: mvs(290),
   },
   previewBadge: {
     position: 'absolute',
@@ -222,28 +245,47 @@ const styles = StyleSheet.create({
     marginBottom: ms(24),
   },
   stepCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    // flexDirection: 'row',
+    alignItems: 'center',
     ...screenStyles.card,
     padding: ms(14),
   },
-  stepNumber: {
-    width: ms(32),
-    height: ms(32),
-    borderRadius: ms(16),
+  stepIcon: {
+    width: ms(64),
+    height: ms(64),
+    borderRadius: ms(32),
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: ms(12),
+    shadowColor: colors.text,
+    shadowOpacity: 0.08,
+    shadowRadius: ms(10),
+    shadowOffset: { width: 0, height: ms(4) },
+    elevation: 3,
+  },
+  stepBadge: {
+    position: 'absolute',
+    right: -ms(2),
+    bottom: -ms(2),
+    width: ms(20),
+    height: ms(20),
+    borderRadius: ms(10),
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: ms(12),
+    borderWidth: 2,
+    borderColor: colors.surface,
   },
-  stepNumberText: {
+  stepBadgeText: {
     fontFamily: fonts.semiBold,
-    fontSize: ms(15),
+    fontSize: ms(10),
     color: colors.white,
   },
   stepBody: {
     flex: 1,
     paddingTop: ms(2),
+    alignItems: 'center',
   },
   stepTitle: {
     ...typography.stepTitle,
@@ -251,6 +293,7 @@ const styles = StyleSheet.create({
   stepDescription: {
     ...typography.stepBody,
     marginTop: ms(4),
+    textAlign: 'center',
   },
   footerCard: {
     marginBottom: ms(8),

@@ -12,7 +12,12 @@ type BarcodeHubCardProps = {
   onPress: () => void;
 };
 
-const BarcodeHubCard = ({ title, body, icon, onPress }: BarcodeHubCardProps) => (
+const BarcodeHubCard = ({
+  title,
+  body,
+  icon,
+  onPress,
+}: BarcodeHubCardProps) => (
   <Pressable
     onPress={onPress}
     style={({ pressed }) => [styles.pressable, pressed && styles.pressed]}
@@ -24,7 +29,7 @@ const BarcodeHubCard = ({ title, body, icon, onPress }: BarcodeHubCardProps) => 
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.body}>{body}</Text>
       </View>
-      <Text style={styles.chevron}>›</Text>
+      {/* <Text style={styles.chevron}>›</Text> */}
     </View>
   </Pressable>
 );
@@ -37,11 +42,11 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.94,
-    transform: [{ scale: 0.99 }],
+    transform: [{ scale: 0.95 }],
   },
   card: {
     ...screenStyles.card,
-    flexDirection: 'row',
+    // flexDirection: 'row',
     alignItems: 'center',
     padding: ms(18),
     gap: ms(14),
@@ -52,8 +57,8 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   iconWrap: {
-    width: ms(52),
-    height: ms(52),
+    width: ms(60),
+    height: ms(60),
     borderRadius: ms(14),
     backgroundColor: colors.primaryMuted,
     alignItems: 'center',
@@ -62,10 +67,11 @@ const styles = StyleSheet.create({
   textBlock: {
     flex: 1,
     gap: ms(4),
+    alignItems: 'center',
   },
   title: {
     fontFamily: fonts.semiBold,
-    fontSize: ms(17),
+    fontSize: ms(18),
     lineHeight: ms(22),
     color: colors.text,
   },
@@ -74,6 +80,7 @@ const styles = StyleSheet.create({
     fontSize: ms(14),
     lineHeight: ms(20),
     color: colors.textSecondary,
+    textAlign: 'center',
   },
   chevron: {
     fontFamily: fonts.regular,

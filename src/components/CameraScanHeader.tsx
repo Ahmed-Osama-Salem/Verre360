@@ -71,14 +71,14 @@ const CameraScanHeader = ({
             style={styles.backBtn}
           >
             <Text style={styles.backChevron}>‹</Text>
-            <Text style={styles.backLabel}>Back</Text>
+            {/* <Text style={styles.backLabel}>Back</Text> */}
           </TouchableOpacity>
 
           <Text style={styles.title} numberOfLines={1}>
             {title}
           </Text>
 
-          {showSetupGuide && onOpenSetupGuide ? (
+          {/* {showSetupGuide && onOpenSetupGuide ? (
             <TouchableOpacity
               onPress={onOpenSetupGuide}
               accessibilityLabel="Open setup guide"
@@ -92,7 +92,7 @@ const CameraScanHeader = ({
             </TouchableOpacity>
           ) : (
             <View style={styles.sideSpacer} />
-          )}
+          )} */}
         </View>
 
         {showProductRow && productDisplay != null ? (
@@ -166,16 +166,17 @@ const styles = StyleSheet.create({
     paddingBottom: ms(8),
   },
   panel: {
-    backgroundColor: colors.white,
+    // backgroundColor: colors.primaryMuted,
     borderRadius: ms(16),
     paddingHorizontal: ms(12),
     paddingVertical: ms(10),
     gap: ms(10),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: ms(4) },
-    shadowOpacity: 0.14,
-    shadowRadius: ms(12),
-    elevation: 6,
+    // flex: 1,
+    // shadowColor: '#000',
+    // shadowOffset: { width: 0, height: ms(4) },
+    // shadowOpacity: 0.14,
+    // shadowRadius: ms(12),
+    // elevation: 6,
   },
   toolbar: {
     flexDirection: 'row',
@@ -187,30 +188,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: ms(2),
     minHeight: ms(36),
+    minWidth: ms(40),
+    justifyContent: 'center',
     paddingHorizontal: ms(10),
     paddingVertical: ms(6),
-    borderRadius: ms(18),
-    backgroundColor: colors.primaryMuted,
+    borderRadius: ms(40),
+    backgroundColor: colors.white,
   },
   backChevron: {
     fontFamily: fonts.regular,
     fontSize: ms(24),
     lineHeight: ms(28),
     marginTop: -ms(2),
-    color: colors.primaryDark,
+    color: colors.primary,
   },
   backLabel: {
     fontFamily: fonts.semiBold,
-    fontSize: ms(14),
+    fontSize: ms(16),
     color: colors.primaryDark,
   },
   title: {
     flex: 1,
-    fontFamily: fonts.semiBold,
-    fontSize: ms(16),
-    color: colors.primaryDark,
-    textAlign: 'center',
-    paddingHorizontal: ms(8),
+    fontFamily: fonts.bold,
+    fontSize: ms(24),
+    color: colors.white,
+    // textAlign: 'center',
+    paddingHorizontal: ms(10),
   },
   guideBtn: {
     minWidth: ms(72),

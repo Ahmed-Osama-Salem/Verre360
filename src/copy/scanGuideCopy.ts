@@ -11,8 +11,7 @@ export const SCAN_GUIDE_COPY = {
   cardDescription: 'credit, bank, or ID card — same size',
   cardShort: 'any card',
 
-  setupSurface:
-    'Use a clean flat surface — plain black or white works best',
+  setupSurface: 'Use a clean flat surface — plain black or white works best',
   setupGap:
     "Leave a small gap between the lid and the card — don't let them touch",
   setupContrast:
@@ -46,12 +45,15 @@ export const SCAN_GUIDE_COPY = {
   coachSceneModeMetallic: 'Metallic',
 
   coachAlignPageTitle: 'Align in the camera',
-  coachAlignPageSubtitle: 'Center the cross on your lid and keep both in the frame.',
+  coachAlignPageSubtitle:
+    'Center the cross on your lid and keep both in the frame.',
   coachDemoPageTitle: 'Watch a successful scan',
-  coachDemoPageSubtitle: 'This is what good alignment looks like from start to finish.',
+  coachDemoPageSubtitle:
+    'This is what good alignment looks like from start to finish.',
 
   coachSetupStepTitle: 'Place lid & card on the table',
-  coachSetupStepSubtitle: 'Use a flat surface with a visible gap between lid and card.',
+  coachSetupStepSubtitle:
+    'Use a flat surface with a visible gap between lid and card.',
   coachSetupSteps: [
     {
       number: 1,
@@ -108,7 +110,8 @@ export const SCAN_GUIDE_COPY = {
     },
   ] as const satisfies readonly ScanCoachStepItem[],
 
-  cameraSubtitle: 'Put the cross on the center of your lid · card below in the frame',
+  cameraSubtitle:
+    'Put the cross on the center of your lid · card below in the frame',
   cameraAlign: 'Leave a gap between lid and card',
   cameraDistance: 'Adjust distance so lid and card stay inside the frame',
   cameraDistancePill: 'Hold phone straight above ↓',
@@ -178,26 +181,21 @@ export const SCAN_GUIDE_COPY = {
   capturingChip: 'Hold still…',
 
   liveReady: 'All green — hold steady, don’t move',
-  liveVerifying:
-    'Hold steady — don’t move your phone',
+  liveVerifying: 'Hold steady — don’t move your phone',
   liveCardOnly: 'Card found — align the cross with the center of your lid',
   liveLidOnly:
     'Frame the card below the lid — adjust until both show in the frame',
   liveAlign: 'Align the cross with the lid center · leave a gap to the card',
-  liveTooFar:
-    'Lower phone slowly until lid and card fill the frame',
-  liveTooClose:
-    'Lift phone slowly — keep the full lid and card in the frame',
+  liveTooFar: 'Lower phone slowly until lid and card fill the frame',
+  liveTooClose: 'Lift phone slowly — keep the full lid and card in the frame',
   liveHoldStill: 'Hold the phone still — almost there',
-  livePhoneTiltHint:
-    'Hold phone flat above the lid — don’t tilt toward you',
+  livePhoneTiltHint: 'Hold phone flat above the lid — don’t tilt toward you',
   phoneLevelTitle: 'Current tilt',
   phoneLevelParallel: 'Level OK',
   phoneLevelTilted: 'Tilted toward you — level the phone',
   phoneLevelTiltBack: 'Tilt phone back',
   phoneLevelSensorOff: 'Level unavailable',
-  liveAlignToCircle:
-    'Adjust until the circle hugs your lid (88%+ alignment)',
+  liveAlignToCircle: 'Adjust until the circle hugs your lid (88%+ alignment)',
   liveAligningHold: 'Hold steady — locking alignment…',
   liveSearching: 'Cross on lid center · card below inside the frame',
   liveProbeCardHint:
@@ -379,7 +377,7 @@ export const SCAN_GUIDE_COPY = {
 
   barcodeManualTitle: 'Enter barcode',
   barcodeManualSubtitle: 'Type the numbers printed below the barcode',
-  barcodeManualPlaceholder: 'Enter barcode digits',
+  barcodeManualPlaceholder: 'Enter barcode',
   barcodeManualInvalid: 'Enter a valid barcode (8–13 digits)',
   barcodeManualLookup: 'Look up product',
   barcodeManualScanInstead: 'Scan with camera instead',
@@ -393,7 +391,8 @@ export const SCAN_GUIDE_COPY = {
   productConfirmDesignLid: 'Design Your Lid',
   productConfirmVerifyLid: 'Verify by Scanning My Lid',
   productConfirmScanLid: 'Scan My Lid',
-  productConfirmOffUnavailable: 'Product details unavailable from Open Food Facts',
+  productConfirmOffUnavailable:
+    'Product details unavailable from Open Food Facts',
 
   cameraCopyValidation: 'This scan is optional and will verify your lid.',
   cameraCopyDiscovery:
@@ -408,7 +407,7 @@ export const SCAN_GUIDE_COPY = {
     `Expected Size ${expected} · Scanned Size ${measured}`,
 
   homeHeroSubtitle:
-    'Scan or enter your jar’s barcode — we’ll find the right replacement lid.',
+    'Scan your Metal lid and we’ll find the right replacement lid for you .',
   homeStep1Title: 'Scan or enter barcode',
   homeStep1Body: 'Use your camera or type the numbers from the label.',
   homeStep2Title: 'We identify your jar',
@@ -425,8 +424,11 @@ export const SCAN_GUIDE_COPY = {
   barcodeEntryYes: 'Yes — scan barcode',
   barcodeEntryNo: 'No barcode — scan my lid',
   barcodeCameraSkip: 'Skip to lid scan',
-  productConfirmInventoryKnown: (sizeCode: string, brand: string, name: string) =>
-    `Size ${sizeCode} · ${brand} · ${name}`,
+  productConfirmInventoryKnown: (
+    sizeCode: string,
+    brand: string,
+    name: string,
+  ) => `Size ${sizeCode} · ${brand} · ${name}`,
   productConfirmInventorySize: (sizeCode: string) =>
     `Known in inventory: Size ${sizeCode}`,
   productConfirmNotInInventory:

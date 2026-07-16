@@ -8,6 +8,7 @@ import {
 import { runContourExtractionPass } from './contourExtractionPass';
 import type { ContourExtractionPassResult } from './contourTypes';
 import type { ContourToolkit } from './contourToolkit.types';
+import { timeStage } from '../scanStagePerf';
 
 export type ContourPipelineOptions = {
   sceneMode?: SceneMode;
@@ -30,13 +31,15 @@ export function runContourExtractionPipeline(
   const bootstrapScene = resolveEffectiveScene({ sceneMode });
   const bootstrapProfile = resolveContourSceneProfile(bootstrapScene);
 
-  const bootstrapPass = runContourExtractionPass(
-    toolkit,
-    bgr,
-    roiArea,
-    bootstrapProfile,
-    'bootstrap',
-    passOptions,
+  const bootstrapPass = timeStage(`contour.bootstrap[${bootstrapProfile.id}]`, () =>
+    runContourExtractionPass(
+      toolkit,
+      bgr,
+      roiArea,
+      bootstrapProfile,
+      'bootstrap',
+      passOptions,
+    ),
   );
 
   if (sceneMode !== 'auto') {
@@ -57,12 +60,14 @@ export function runContourExtractionPipeline(
     return bootstrapPass;
   }
 
-  return runContourExtractionPass(
-    toolkit,
-    bgr,
-    roiArea,
-    finalProfile,
-    'final',
-    passOptions,
+  return timeStage(`contour.final[${finalProfile.id}]`, () =>
+    runContourExtractionPass(
+      toolkit,
+      bgr,
+      roiArea,
+      finalProfile,
+      'final',
+      passOptions,
+    ),
   );
 }

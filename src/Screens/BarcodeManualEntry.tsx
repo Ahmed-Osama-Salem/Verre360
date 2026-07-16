@@ -15,7 +15,10 @@ import BarcodeProgressStrip from '../components/barcode/BarcodeProgressStrip';
 import ScreenHeader from '../components/ScreenHeader';
 import { lookupProductBarcode } from '../api/productBarcodeLookup';
 import { isValidBarcode, normalizeBarcode } from '../api/normalizeBarcode';
-import { navigateAfterBarcodeLookup, type BarcodeLookupNavigation } from '../utils/navigateAfterBarcodeLookup';
+import {
+  navigateAfterBarcodeLookup,
+  type BarcodeLookupNavigation,
+} from '../utils/navigateAfterBarcodeLookup';
 import { SCAN_GUIDE_COPY } from '../copy/scanGuideCopy';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
@@ -62,9 +65,11 @@ const BarcodeManualEntry = () => {
       />
 
       <View style={[styles.body, { paddingBottom: insets.bottom + ms(24) }]}>
-        <BarcodeProgressStrip activeIndex={0} />
+        {/* <BarcodeProgressStrip activeIndex={0} /> */}
 
-        <Text style={styles.subtitle}>{SCAN_GUIDE_COPY.barcodeManualSubtitle}</Text>
+        <Text style={styles.subtitle}>
+          {SCAN_GUIDE_COPY.barcodeManualSubtitle}
+        </Text>
 
         <TextInput
           style={styles.input}
@@ -115,7 +120,9 @@ const BarcodeManualEntry = () => {
           disabled={isLoading}
           activeOpacity={0.7}
         >
-          <Text style={styles.linkText}>{SCAN_GUIDE_COPY.barcodeManualScanInstead}</Text>
+          <Text style={styles.linkText}>
+            {SCAN_GUIDE_COPY.barcodeManualScanInstead}
+          </Text>
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>

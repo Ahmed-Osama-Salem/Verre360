@@ -18,8 +18,11 @@ export const colors = {
   errorMuted: '#F5E0E0',
   overlay: 'rgba(0, 0, 0, 0.55)',
   overlayLight: 'rgba(0, 0, 0, 0.38)',
-  cameraScrim: 'rgba(15, 18, 16, 0.48)',
+  cameraScrim: 'rgba(0, 1, 0, 0.7)',
   white: '#FFFFFF',
+  /** Scan GO state — deliberately vivid, distinct from the sage brand green. */
+  scanGo: '#34C759',
+  scanGoLight: 'rgba(52, 199, 89, 0.35)',
   /** Scan aura edge glow — matches primary sage palette */
   scanAura: {
     blobDark: '#5F8570',

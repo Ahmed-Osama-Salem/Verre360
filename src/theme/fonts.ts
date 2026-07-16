@@ -1,18 +1,32 @@
+import { Platform } from 'react-native';
+
 /**
- * Cormorant Garamond — use file names (no extension) as fontFamily.
- * Do not combine fontFamily with fontWeight; pick the matching face below.
+ * Android resolves fonts by asset file name (e.g. `Inter_18pt-SemiBold.ttf`).
+ * iOS resolves fonts by PostScript name (`name` table ID 6), which drops the
+ * underscore before the weight suffix (e.g. `Inter18pt-SemiBold`).
  */
-export const fonts = {
-  light: 'CormorantGaramond-Light',
-  lightItalic: 'CormorantGaramond-LightItalic',
-  regular: 'CormorantGaramond-Regular',
-  italic: 'CormorantGaramond-Italic',
-  medium: 'CormorantGaramond-Medium',
-  mediumItalic: 'CormorantGaramond-MediumItalic',
-  semiBold: 'CormorantGaramond-SemiBold',
-  semiBoldItalic: 'CormorantGaramond-SemiBoldItalic',
-  bold: 'CormorantGaramond-Bold',
-  boldItalic: 'CormorantGaramond-BoldItalic',
+const iosNames = {
+  light: 'Inter18pt-Light',
+  regular: 'Inter18pt-Regular',
+  medium: 'Inter18pt-Medium',
+  semiBold: 'Inter18pt-SemiBold',
+  bold: 'Inter18pt-Black',
+  black: 'Inter18pt-Black',
+  extraBold: 'Inter18pt-ExtraBold',
+  thin: 'Inter18pt-Thin',
 } as const;
+
+const androidNames = {
+  light: 'Inter_18pt-Light',
+  regular: 'Inter_18pt-Regular',
+  medium: 'Inter_18pt-Medium',
+  semiBold: 'Inter_18pt-SemiBold',
+  bold: 'Inter_18pt-Black',
+  black: 'Inter_18pt-Black',
+  extraBold: 'Inter_18pt-ExtraBold',
+  thin: 'Inter_18pt-Thin',
+} as const;
+
+export const fonts = Platform.OS === 'ios' ? iosNames : androidNames;
 
 export type FontName = (typeof fonts)[keyof typeof fonts];

@@ -9,7 +9,7 @@ export const typography = {
     color: '#222',
   } satisfies TextStyle,
   heroTitle: {
-    fontFamily: fonts.bold,
+    fontFamily: fonts.semiBold,
     fontSize: ms(34),
     lineHeight: ms(40),
     color: '#222',

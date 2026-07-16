@@ -146,6 +146,10 @@ type Navigation = CompositeNavigationProp<
 
 const CAPTURE_SIZE = ms(76);
 
+/** UI-only debounce before showing the GO green, so a briefly oscillating
+ * captureValidated doesn't flicker the frame. Does not delay capture. */
+const GO_DEBOUNCE_MS = 130;
+
 const sleep = (delayMs: number) =>
   new Promise<void>(resolve => {
     setTimeout(resolve, delayMs);
@@ -211,6 +215,7 @@ const CameraScan = () => {
   );
   const [isCapturing, setIsCapturing] = useState(false);
   const samplesRef = useRef<ScanSampleRecord[]>([]);
+  const pendingSaveTasksRef = useRef<Promise<void>[]>([]);
   const activatingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevAuraStatusRef = useRef<ScanAuraStatus>('idle');
   const logLinesRef = useRef<string[]>([]);
@@ -230,6 +235,10 @@ const CameraScan = () => {
   const statusRef = useRef<LiveScanStatus>('searching');
   const phoneParallelRef = useRef(true);
   const [captureReady, setCaptureReady] = useState(false);
+  // GO state + hold ring — pure observers of captureValidated / the existing
+  // readiness tick. Never read by capture logic.
+  const [goActive, setGoActive] = useState(false);
+  const [holdHeldMs, setHoldHeldMs] = useState(0);
 
   const phoneTiltEnabled = hasPermission && !isAnalyzing && !coachVisible;
   const phoneTilt = usePhoneTiltMonitor(phoneTiltEnabled);
@@ -363,6 +372,7 @@ const CameraScan = () => {
 
   const resetSession = useCallback(() => {
     samplesRef.current = [];
+    pendingSaveTasksRef.current = [];
     logLinesRef.current = [];
     shotIndexRef.current = 0;
     sessionFinishingRef.current = false;
@@ -403,20 +413,28 @@ const CameraScan = () => {
     setRescanModal(null);
   }, []);
 
+  // Debug-copy tooling (this report + the copy panels in ScanResult /
+  // ScanRescanModal / the compact bar below) is dev-only — every consumer
+  // already guards on `debugLog != null`, so returning null here in
+  // production hides all of it without touching those components.
   const buildSessionDebugLog = useCallback(
     (
       outcome: 'show' | 'rescan' | 'fail',
       summary: ScanSessionSummary,
       verification: ReturnType<typeof verifyScanSession> | null,
       result: CircleScanResult | null,
-    ) =>
-      buildScanDebugReport({
+    ) => {
+      if (!__DEV__) {
+        return null;
+      }
+      return buildScanDebugReport({
         logLines: logLinesRef.current,
         summary,
         verification,
         result,
         outcome,
-      }),
+      });
+    },
     [],
   );
 
@@ -480,35 +498,85 @@ const CameraScan = () => {
     }, [resetSession]),
   );
 
-  const captureSample = useCallback(
+  // Shared failure logging so capture-stage and analyze-stage errors produce
+  // the exact same log shape as the original single try/catch did.
+  const logCaptureFailure = useCallback(
+    (phase: ScanSampleRecord['phase'], error: unknown) => {
+      logShotMeasurement(
+        {
+          index: shotIndexRef.current + 1,
+          phase,
+          filePath: '',
+          accepted: false,
+          skipReason: error instanceof Error ? error.message : 'capture failed',
+          measuredMm: null,
+          nominalMm: null,
+          sizeCode: null,
+          tilted: false,
+          phoneTilted: false,
+          result: {
+            isCircular: false,
+            circularity: 0,
+            aspectRatio: 0,
+            confidence: 0,
+            failureReason:
+              error instanceof Error ? error.message : 'capture failed',
+          },
+        },
+        appendLog,
+      );
+    },
+    [appendLog],
+  );
+
+  // Capture-only stage, split out of the original captureSample so the burst
+  // orchestrator below can fire the next capture before analyzing the
+  // current one. Never throws — mirrors the original blanket try/catch by
+  // resolving to null on any failure, which callers treat as "no sample".
+  const capturePhotoRaw = useCallback(
     async (
       phase: ScanSampleRecord['phase'],
-    ): Promise<ScanSampleRecord | null> => {
-      if (isCapturePending) {
-        return null;
-      }
-      setIsCapturePending(true);
-      setPhotoCaptureInProgress(true);
-      const photoHolder: { current: Photo | null } = { current: null };
-      const imageHolder: { current: Image | null } = { current: null };
+    ): Promise<{ photo: Photo; captureMs: number } | null> => {
+      const perfCaptureStartMs = __DEV__ ? Date.now() : 0;
       try {
-        photoHolder.current = await photoOutput.capturePhoto(
+        const photo = await photoOutput.capturePhoto(
           { flashMode: 'off', enableShutterSound: false },
           {},
         );
-        const photo = photoHolder.current;
+        const captureMs = __DEV__ ? Date.now() - perfCaptureStartMs : 0;
         scanHaptics.capture();
-
         if (__DEV__) {
           logPhotoCapture(photo);
         }
+        return { photo, captureMs };
+      } catch (error) {
+        logCaptureFailure(phase, error);
+        return null;
+      }
+    },
+    [photoOutput, logCaptureFailure],
+  );
 
+  // Analyze-and-build-sample stage — identical logic/order to the original
+  // captureSample's post-capture body. analyzeCircleFromCapturedPhoto and
+  // everything downstream of it (aggregation, verification, matching) is
+  // untouched; only capture was pulled out of this function.
+  const analyzeCapturedPhoto = useCallback(
+    async (
+      photo: Photo,
+      phase: ScanSampleRecord['phase'],
+      perfCaptureMs: number,
+    ): Promise<ScanSampleRecord | null> => {
+      const photoHolder: { current: Photo | null } = { current: photo };
+      const burstImageHolder: { current: Image | null } = { current: null };
+      try {
         const liveFillRatio =
           detail.previewWidth > 0 && detail.previewHeight > 0
             ? detail.effectiveLidDiameterPx /
               Math.min(detail.previewWidth, detail.previewHeight)
             : undefined;
 
+        const perfAnalyzeStartMs = __DEV__ ? Date.now() : 0;
         const result = await analyzeCircleFromCapturedPhoto(photo, {
           verbose: __DEV__,
           sceneMode,
@@ -520,13 +588,17 @@ const CameraScan = () => {
               ? liveFillRatio
               : undefined,
         });
+        const perfAnalyzeMs = __DEV__ ? Date.now() - perfAnalyzeStartMs : 0;
 
-        let filePath: string;
+        // Burst-phase disk save (display-oriented JPEG + debug overlay sync)
+        // never feeds the measurement — `result` above is already final.
+        // `toImageAsync()` must still happen now, before `photo` is disposed
+        // below, but the actual disk write is kicked off in the background
+        // so it doesn't block the next burst capture; only the
+        // representative sample's path is awaited later, before navigation.
+        let filePath = '';
         if (phase === 'burst') {
-          imageHolder.current = await photo.toImageAsync();
-          const saved = await saveOrientedScanImage(imageHolder.current);
-          filePath = saved.filePath;
-          await syncOverlayToOrientedFile(result, saved);
+          burstImageHolder.current = await photo.toImageAsync();
         } else {
           filePath = await photo.saveToTemporaryFileAsync();
         }
@@ -543,6 +615,57 @@ const CameraScan = () => {
           { baselineCardLongEdgePx },
         );
         samplesRef.current.push(sample);
+
+        if (__DEV__) {
+          appendLog(
+            `[perf] ${phase.toUpperCase()} #${
+              sample.index
+            } capture=${perfCaptureMs}ms analyze=${perfAnalyzeMs}ms` +
+              (phase === 'burst' ? ' save=pending' : ''),
+          );
+          if (result.perfStages != null && result.perfStages.length > 0) {
+            appendLog(
+              `[perf-stage] ${phase.toUpperCase()} #${sample.index} ` +
+                result.perfStages.map(s => `${s.name}=${s.ms}ms`).join(' '),
+            );
+          }
+        }
+
+        if (phase === 'burst' && burstImageHolder.current != null) {
+          const image = burstImageHolder.current;
+          // Ownership of `image` transfers to the background task below;
+          // the outer finally must no longer dispose it.
+          burstImageHolder.current = null;
+          const saveTask = (async () => {
+            const perfSaveStartMs = __DEV__ ? Date.now() : 0;
+            try {
+              const saved = await saveOrientedScanImage(image);
+              sample.filePath = saved.filePath;
+              await syncOverlayToOrientedFile(result, saved);
+              if (__DEV__) {
+                appendLog(
+                  `[perf] BURST #${sample.index} save=${
+                    Date.now() - perfSaveStartMs
+                  }ms (background)`,
+                );
+              }
+            } catch (error) {
+              // Display-only save; a failure here must not drop an
+              // already-computed measurement from the session pool.
+              if (__DEV__) {
+                appendLog(
+                  `save failed: ${
+                    error instanceof Error ? error.message : String(error)
+                  }`,
+                );
+              }
+            } finally {
+              disposeOnce({ current: image });
+            }
+          })();
+          pendingSaveTasksRef.current.push(saveTask);
+        }
+
         logShotMeasurement(sample, appendLog);
         if (phase === 'probe') {
           if (result.isCircular && result.scanOverlay?.chosen != null) {
@@ -569,39 +692,153 @@ const CameraScan = () => {
         }
         return sample;
       } catch (error) {
-        logShotMeasurement(
-          {
-            index: shotIndexRef.current + 1,
-            phase,
-            filePath: '',
-            accepted: false,
-            skipReason:
-              error instanceof Error ? error.message : 'capture failed',
-            measuredMm: null,
-            nominalMm: null,
-            sizeCode: null,
-            tilted: false,
-            phoneTilted: false,
-            result: {
-              isCircular: false,
-              circularity: 0,
-              aspectRatio: 0,
-              confidence: 0,
-              failureReason:
-                error instanceof Error ? error.message : 'capture failed',
-            },
-          },
-          appendLog,
-        );
+        logCaptureFailure(phase, error);
         return null;
       } finally {
-        disposeOnce(imageHolder);
+        disposeOnce(burstImageHolder);
         disposeOnce(photoHolder);
+      }
+    },
+    [appendLog, detail, sceneMode, logCaptureFailure],
+  );
+
+  // Sequential capture+analyze, used by the background probe scheduler.
+  // Behaviorally identical to the original captureSample: isCapturePending
+  // and photoCaptureInProgress both span the full capture+analyze duration.
+  const captureSample = useCallback(
+    async (
+      phase: ScanSampleRecord['phase'],
+    ): Promise<ScanSampleRecord | null> => {
+      if (isCapturePending) {
+        return null;
+      }
+      setIsCapturePending(true);
+      setPhotoCaptureInProgress(true);
+      try {
+        const captured = await capturePhotoRaw(phase);
+        if (captured == null) {
+          return null;
+        }
+        return await analyzeCapturedPhoto(
+          captured.photo,
+          phase,
+          captured.captureMs,
+        );
+      } finally {
         setPhotoCaptureInProgress(false);
         setIsCapturePending(false);
       }
     },
-    [appendLog, detail, isCapturePending, photoOutput, sceneMode],
+    [isCapturePending, capturePhotoRaw, analyzeCapturedPhoto],
+  );
+
+  // Burst orchestration only: fires the next shot's capturePhoto() while the
+  // current shot's analyzeCircleFromCapturedPhoto() is still running, so the
+  // native camera and the JS/OpenCV analysis overlap instead of serializing.
+  // Analysis itself always stays strictly sequential — only ever one
+  // analyzeCapturedPhoto() call in flight at a time, in original shot order.
+  // If an overlapped capture ever fails, falls back to plain sequential
+  // capture-then-analyze for the remaining shots in this burst.
+  const runOverlappedBurst = useCallback(
+    async (
+      count: number,
+      logLabel: string,
+      leadingGap: boolean,
+    ): Promise<void> => {
+      if (count <= 0) {
+        return;
+      }
+      setPhotoCaptureInProgress(true);
+      const batchStartMs = __DEV__ ? Date.now() : 0;
+      let sequentialEstimateMs = 0;
+      let overlapEnabled = true;
+      let overlapAttempts = 0;
+      let overlapWaitTotalMs = 0;
+
+      try {
+        if (leadingGap) {
+          await sleep(SCAN_SESSION.burstGapMs);
+        }
+        let current = await capturePhotoRaw('burst');
+
+        for (let i = 0; i < count; i += 1) {
+          let pendingNext: Promise<{
+            photo: Photo;
+            captureMs: number;
+          } | null> | null = null;
+
+          if (overlapEnabled && i + 1 < count) {
+            // Same inter-shot spacing as the sequential loop — only the fire
+            // point (before vs. after analyze) changes.
+            await sleep(SCAN_SESSION.burstGapMs);
+            pendingNext = capturePhotoRaw('burst');
+            overlapAttempts += 1;
+          }
+
+          let analyzeMs = 0;
+          if (current != null) {
+            const analyzeStartMs = __DEV__ ? Date.now() : 0;
+            const capturedShot = current;
+            await analyzeCapturedPhoto(
+              capturedShot.photo,
+              'burst',
+              capturedShot.captureMs,
+            );
+            analyzeMs = __DEV__ ? Date.now() - analyzeStartMs : 0;
+            sequentialEstimateMs += capturedShot.captureMs + analyzeMs;
+          }
+
+          if (i + 1 < count) {
+            if (pendingNext != null) {
+              const waitStartMs = __DEV__ ? Date.now() : 0;
+              const resolved = await pendingNext;
+              const waitMs = __DEV__ ? Date.now() - waitStartMs : 0;
+              overlapWaitTotalMs += waitMs;
+              if (__DEV__) {
+                const hiddenMs = Math.max(0, analyzeMs - waitMs);
+                appendLog(
+                  `[perf-overlap] ${logLabel} shot#${
+                    i + 2
+                  } capture fired during analyze#${i + 1}; ` +
+                    `waitedForPhoto=${waitMs}ms hiddenBehindAnalyze≈${hiddenMs}ms`,
+                );
+              }
+              if (resolved == null) {
+                // Requirement: if the overlapped capture fails for any
+                // reason, fall back to the original sequential behavior for
+                // the rest of this burst instead of trying to recover it.
+                overlapEnabled = false;
+                if (__DEV__) {
+                  appendLog(
+                    `[perf-overlap] ${logLabel} overlapped capture failed — falling back to sequential capture for remaining shots`,
+                  );
+                }
+                current = await capturePhotoRaw('burst');
+              } else {
+                current = resolved;
+              }
+            } else {
+              await sleep(SCAN_SESSION.burstGapMs);
+              current = await capturePhotoRaw('burst');
+            }
+          }
+        }
+      } finally {
+        setPhotoCaptureInProgress(false);
+      }
+
+      if (__DEV__) {
+        const wallMs = Date.now() - batchStartMs;
+        appendLog(
+          `[perf-burst] ${logLabel} wall=${wallMs}ms sequentialEstimate=${sequentialEstimateMs}ms ` +
+            `savedApprox=${Math.max(
+              0,
+              sequentialEstimateMs - wallMs,
+            )}ms overlapAttempts=${overlapAttempts} totalWaitForPhoto=${overlapWaitTotalMs}ms`,
+        );
+      }
+    },
+    [appendLog, capturePhotoRaw, analyzeCapturedPhoto],
   );
 
   const finishSession = useCallback(async () => {
@@ -615,12 +852,7 @@ const CameraScan = () => {
     setScanActive(false);
     setAnalyzingLabel(SCAN_GUIDE_COPY.analyzingCapturing);
 
-    for (let i = 0; i < SCAN_SESSION.burstCount; i += 1) {
-      if (i > 0) {
-        await sleep(SCAN_SESSION.burstGapMs);
-      }
-      await captureSample('burst');
-    }
+    await runOverlappedBurst(SCAN_SESSION.burstCount, 'BURST', false);
 
     setIsCapturing(false);
     setIsAnalyzing(true);
@@ -685,10 +917,7 @@ const CameraScan = () => {
 
     if (verification.decision === 'confirm_burst') {
       setAnalyzingLabel(SCAN_GUIDE_COPY.analyzingConfirming);
-      for (let i = 0; i < SCAN_SESSION.confirmBurstCount; i += 1) {
-        await sleep(SCAN_SESSION.burstGapMs);
-        await captureSample('burst');
-      }
+      await runOverlappedBurst(SCAN_SESSION.confirmBurstCount, 'CONFIRM', true);
       summary = {
         ...aggregateScanSession(samplesRef.current, logSink),
         logLines: [...logLinesRef.current],
@@ -731,6 +960,10 @@ const CameraScan = () => {
       result,
     );
 
+    // Burst photo saves run in the background during capture/analysis/
+    // verification above; only block here if one is still finishing.
+    await Promise.all(pendingSaveTasksRef.current);
+
     clearFailureStreak();
     scanHaptics.success();
     setTimeout(() => setCaptureFlash(false), 1100);
@@ -740,12 +973,12 @@ const CameraScan = () => {
       filePath: representative.filePath,
       result,
       productSession,
-      debugLog: successDebugLog,
+      debugLog: successDebugLog ?? undefined,
     });
     setIsAnalyzing(false);
   }, [
     appendLog,
-    captureSample,
+    runOverlappedBurst,
     navigation,
     resetSession,
     showScanFailure,
@@ -860,6 +1093,19 @@ const CameraScan = () => {
     captureValidated,
   ]);
 
+  // UI-only debounce: show the GO green after captureValidated has held for
+  // GO_DEBOUNCE_MS, clear it immediately when validation drops. Never read
+  // by capture logic.
+  useEffect(() => {
+    if (!captureValidated) {
+      setGoActive(false);
+      setHoldHeldMs(0);
+      return;
+    }
+    const id = setTimeout(() => setGoActive(true), GO_DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [captureValidated]);
+
   // After probe accept, wait until live scene is ready then burst.
   useEffect(() => {
     if (!captureValidated) {
@@ -913,6 +1159,8 @@ const CameraScan = () => {
         phoneParallelRef.current,
       );
       logCaptureReadinessProgress(evalResult);
+      // Display-only observation of the hold timer for the progress ring.
+      setHoldHeldMs(evalResult.heldMs);
       if (evalResult.readyForBurst) {
         logCaptureReadinessBurstStarted();
         setCaptureReady(true);
@@ -1242,6 +1490,22 @@ const CameraScan = () => {
         showAccurateLidCircle={showAccurateLidCircle}
         isLockedCapturing={isLockedCapturing}
         phoneTilt={phoneTilt}
+        goActive={goActive}
+        holdProgress={
+          SCAN_CAPTURE_READINESS.enabled
+            ? captureReady || isCapturing
+              ? 1
+              : Math.min(
+                  1,
+                  holdHeldMs / Math.max(1, SCAN_CAPTURE_READINESS.readyHoldMs),
+                )
+            : null
+        }
+        holdAutoFillMs={
+          SCAN_CAPTURE_READINESS.enabled
+            ? null
+            : SCAN_CAPTURE_READINESS.readyHoldMs
+        }
       />
 
       {showAccurateLidCircle && displayGuide != null ? (
@@ -1252,7 +1516,7 @@ const CameraScan = () => {
       ) : null}
 
       <ScanAura status={auraStatus} enabled={auraEnabled} />
-
+      {/* 
       {showSessionHud ? (
         <ScanSessionHud
           topInset={insets.top}
@@ -1270,7 +1534,8 @@ const CameraScan = () => {
       ) : (
         header
       )}
-
+      */}
+      {header}
       {coachVisible ? (
         <ScanCoachSheet onStart={() => setCoachVisible(false)} />
       ) : null}
