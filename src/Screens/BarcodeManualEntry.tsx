@@ -3,16 +3,18 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import BarcodeProgressStrip from '../components/barcode/BarcodeProgressStrip';
-import ScreenHeader from '../components/ScreenHeader';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
 import { lookupProductBarcode } from '../api/productBarcodeLookup';
 import { isValidBarcode, normalizeBarcode } from '../api/normalizeBarcode';
 import {
@@ -22,21 +24,35 @@ import {
 import { SCAN_GUIDE_COPY } from '../copy/scanGuideCopy';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import {
+  premiumFadeIn,
+  premiumFadeInUp,
+  pressScaleIn,
+  pressScaleOut,
+} from '../theme/motion';
 import { ms } from '../theme/scale';
-import { screenStyles, SCREEN_HORIZONTAL_PADDING } from '../theme/screenStyles';
-import { typography } from '../theme/typography';
+import { SCREEN_HORIZONTAL_PADDING } from '../theme/screenStyles';
 
 type Navigation = BarcodeLookupNavigation;
 
+/**
+ * Manual barcode entry — hub hero language + simple input + lookup CTA.
+ */
 const BarcodeManualEntry = () => {
   const navigation = useNavigation<Navigation>();
   const insets = useSafeAreaInsets();
   const [value, setValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const lookupScale = useSharedValue(1);
 
   const normalized = useMemo(() => normalizeBarcode(value), [value]);
   const isValid = isValidBarcode(normalized);
+  const canLookup = isValid && !isLoading;
+
+  const lookupAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: lookupScale.value }],
+  }));
 
   const handleLookup = useCallback(async () => {
     if (!isValid || isLoading) {
@@ -55,75 +71,108 @@ const BarcodeManualEntry = () => {
 
   return (
     <KeyboardAvoidingView
-      style={screenStyles.screen}
+      style={styles.screen}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScreenHeader
-        title={SCAN_GUIDE_COPY.barcodeManualTitle}
-        onBack={() => navigation.goBack()}
-        style={{ paddingTop: insets.top + ms(8), marginBottom: ms(12) }}
-      />
+      <View
+        style={[
+          styles.body,
+          {
+            paddingTop: insets.top + ms(16),
+            paddingBottom: insets.bottom + ms(28),
+          },
+        ]}
+      >
+        <Animated.View entering={premiumFadeIn} style={styles.topBar}>
+          <Pressable
+            onPress={() => navigation.goBack()}
+            style={styles.backBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
+            <Text style={styles.backChevron}>‹</Text>
+          </Pressable>
+        </Animated.View>
 
-      <View style={[styles.body, { paddingBottom: insets.bottom + ms(24) }]}>
-        {/* <BarcodeProgressStrip activeIndex={0} /> */}
-
-        <Text style={styles.subtitle}>
-          {SCAN_GUIDE_COPY.barcodeManualSubtitle}
-        </Text>
-
-        <TextInput
-          style={styles.input}
-          value={value}
-          onChangeText={text => {
-            setValue(text.replace(/[^\d]/g, ''));
-            setError(null);
-          }}
-          placeholder={SCAN_GUIDE_COPY.barcodeManualPlaceholder}
-          placeholderTextColor={colors.textMuted}
-          keyboardType="number-pad"
-          returnKeyType="done"
-          maxLength={13}
-          autoFocus
-          editable={!isLoading}
-        />
-
-        {value.length > 0 && !isValid ? (
-          <Text style={styles.validationHint}>
-            {SCAN_GUIDE_COPY.barcodeManualInvalid}
+        <Animated.View entering={premiumFadeIn} style={styles.hero}>
+          <Text style={styles.eyebrow}>
+            {SCAN_GUIDE_COPY.barcodeHubStepBadge}
           </Text>
-        ) : null}
+          <Text style={styles.title} accessibilityRole="header">
+            Enter <Text style={styles.titleAccent}>barcode</Text>
+          </Text>
+          <Text style={styles.subtitle}>
+            {SCAN_GUIDE_COPY.barcodeManualSubtitle}
+          </Text>
+        </Animated.View>
 
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        <Animated.View entering={premiumFadeInUp(90)} style={styles.actions}>
+          <View style={styles.inputWrap}>
+            {value.length === 0 ? (
+              <Text style={styles.placeholder} pointerEvents="none">
+                {SCAN_GUIDE_COPY.barcodeManualPlaceholder}
+              </Text>
+            ) : null}
+            <TextInput
+              style={styles.input}
+              value={value}
+              onChangeText={text => {
+                setValue(text.replace(/[^\d]/g, ''));
+                setError(null);
+              }}
+              keyboardType="number-pad"
+              returnKeyType="done"
+              maxLength={13}
+              autoFocus
+              editable={!isLoading}
+              onSubmitEditing={() => {
+                if (canLookup) {
+                  void handleLookup();
+                }
+              }}
+              accessibilityLabel={SCAN_GUIDE_COPY.barcodeManualTitle}
+            />
+          </View>
 
-        <TouchableOpacity
-          style={[
-            screenStyles.primaryButton,
-            styles.lookupButton,
-            (!isValid || isLoading) && styles.lookupButtonDisabled,
-          ]}
-          onPress={() => void handleLookup()}
-          disabled={!isValid || isLoading}
-          activeOpacity={0.88}
-        >
-          {isLoading ? (
-            <ActivityIndicator color={colors.white} />
-          ) : (
-            <Text style={screenStyles.primaryButtonText}>
-              {SCAN_GUIDE_COPY.barcodeManualLookup}
+          {value.length > 0 && !isValid ? (
+            <Text style={styles.validationHint}>
+              {SCAN_GUIDE_COPY.barcodeManualInvalid}
             </Text>
-          )}
-        </TouchableOpacity>
+          ) : null}
 
-        <TouchableOpacity
-          style={styles.linkButton}
-          onPress={() => navigation.navigate('BarcodeScan')}
-          disabled={isLoading}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.linkText}>
-            {SCAN_GUIDE_COPY.barcodeManualScanInstead}
-          </Text>
-        </TouchableOpacity>
+          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+          <Animated.View style={lookupAnimStyle}>
+            <Pressable
+              onPress={() => void handleLookup()}
+              onPressIn={() => {
+                if (canLookup) {
+                  pressScaleIn(lookupScale);
+                }
+              }}
+              onPressOut={() => pressScaleOut(lookupScale)}
+              disabled={!canLookup}
+              style={[
+                styles.lookupButton,
+                !canLookup && styles.lookupButtonDisabled,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={SCAN_GUIDE_COPY.barcodeManualLookup}
+              accessibilityState={{ disabled: !canLookup }}
+            >
+              {isLoading ? (
+                <ActivityIndicator color={colors.white} />
+              ) : (
+                <Text style={styles.lookupButtonText}>
+                  {SCAN_GUIDE_COPY.barcodeManualLookup}
+                </Text>
+              )}
+            </Pressable>
+          </Animated.View>
+        </Animated.View>
+
+        <View style={styles.breathingRoom} />
       </View>
     </KeyboardAvoidingView>
   );
@@ -132,14 +181,79 @@ const BarcodeManualEntry = () => {
 export default BarcodeManualEntry;
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
   body: {
     flex: 1,
     paddingHorizontal: SCREEN_HORIZONTAL_PADDING,
-    gap: ms(16),
+  },
+  topBar: {
+    marginBottom: ms(18),
+  },
+  backBtn: {
+    width: ms(40),
+    height: ms(40),
+    borderRadius: ms(20),
+    backgroundColor: colors.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backChevron: {
+    fontFamily: fonts.regular,
+    fontSize: ms(28),
+    lineHeight: ms(32),
+    marginTop: -ms(2),
+    color: colors.primaryDark,
+  },
+  hero: {
+    marginBottom: ms(32),
+  },
+  eyebrow: {
+    fontFamily: fonts.medium,
+    fontSize: ms(13),
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: colors.primaryDark,
+    marginBottom: ms(10),
+  },
+  title: {
+    fontFamily: fonts.bold,
+    fontSize: ms(32),
+    lineHeight: ms(38),
+    letterSpacing: -0.8,
+    color: colors.text,
+    marginBottom: ms(10),
+  },
+  titleAccent: {
+    fontFamily: fonts.bold,
+    color: colors.primaryDark,
   },
   subtitle: {
-    ...typography.sectionSubtitle,
-    marginTop: ms(4),
+    fontFamily: fonts.regular,
+    fontSize: ms(17),
+    lineHeight: ms(25),
+    color: colors.textSecondary,
+    maxWidth: ms(320),
+  },
+  actions: {
+    gap: ms(16),
+  },
+  inputWrap: {
+    position: 'relative',
+    justifyContent: 'center',
+  },
+  placeholder: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    textAlign: 'center',
+    fontFamily: fonts.regular,
+    fontSize: ms(16),
+    letterSpacing: ms(1),
+    color: colors.textMuted,
+    zIndex: 1,
   },
   input: {
     fontFamily: fonts.medium,
@@ -167,18 +281,23 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   lookupButton: {
-    marginTop: ms(8),
+    backgroundColor: colors.primary,
+    paddingVertical: ms(16),
+    paddingHorizontal: ms(32),
+    borderRadius: ms(50),
+    alignItems: 'center',
+    minHeight: ms(54),
+    justifyContent: 'center',
   },
   lookupButtonDisabled: {
-    opacity: 0.45,
+    opacity: 0.4,
   },
-  linkButton: {
-    alignSelf: 'center',
-    paddingVertical: ms(12),
-  },
-  linkText: {
+  lookupButtonText: {
     fontFamily: fonts.semiBold,
-    fontSize: ms(15),
-    color: colors.primaryDark,
+    fontSize: ms(16),
+    color: colors.white,
+  },
+  breathingRoom: {
+    flex: 1,
   },
 });

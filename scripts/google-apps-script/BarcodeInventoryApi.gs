@@ -1,30 +1,22 @@
 /**
  * Verre 360 — Barcode inventory API (Google Apps Script)
  *
- * IMPORTANT: Create this script from INSIDE each inventory workbook:
- *   Open "Inventory Size A No Product" → Extensions → Apps Script → paste code
- *
- * @OnlyCurrentDoc = only accesses THIS spreadsheet (simpler/safer authorization).
- * One deployment per size workbook. Same code, different bound file.
- *
- * Tab inside each file: "Scan to Sheets"
+ * Searches all configured inventory workbooks (Size A, B, …).
+ * Preferred tab name: "Scan to Sheets" (falls back to the first sheet).
  * Columns: A Timestamp | B Barcode | C Brand | D Product | E extra
  *
- * SETUP:
- *   1. Extensions → Apps Script (from the inventory workbook, not script.google.com)
- *   2. Paste this code, save, name project "Verre360 Barcode API"
- *   3. Run runRequestAuthorization → Allow (see note below on "unverified app")
- *   4. Run runTestLookup — should log found:true
+ * SETUP (from Size A workbook is fine — script opens others by ID):
+ *   1. Extensions → Apps Script → paste this code, save
+ *   2. Add each size file ID to SPREADSHEET_BY_SIZE below
+ *   3. Run runRequestAuthorization → Allow access to those spreadsheets
+ *   4. Run runTestListTabs — every size should show OK
  *   5. Deploy → Web app → Execute as: Me | Who has access: Anyone
- *
- * "Google hasn't verified this app" — normal for private Apps Script. Safe if you
- * trust the owner (alainasgorka@gmail.com): Advanced → Go to … (unsafe) → Allow.
+ *      (or Manage deployments → Edit → New version after updates)
  *
  * GET  …/exec?barcode=688267125201
- * GET  …/exec?action=register&barcode=…&sizeCode=A&brand=…&productName=…
+ * GET  …/exec?action=health
+ * GET  …/exec?action=register&barcode=…&sizeCode=B&brand=…&productName=…
  */
-
-/** @OnlyCurrentDoc */
 
 var SIZE_CODES = ['A', 'B', 'C', 'D', 'E', 'H', 'I', 'J'];
 
@@ -32,11 +24,17 @@ var SIZE_CODES = ['A', 'B', 'C', 'D', 'E', 'H', 'I', 'J'];
 var SCAN_TAB_NAME = 'Scan to Sheets';
 
 /**
- * Optional reference IDs (not used for openById — script is bound to one file).
- * Size is detected from the workbook title: "Inventory Size A No Product".
+ * Spreadsheet file IDs — one workbook per lid size.
+ * File title pattern: "Inventory Size X No Product"
  */
 var SPREADSHEET_BY_SIZE = {
   A: '1pYdpGAbxDsci4OguBtpY5QTKFFXflUc46gwWnbDw24M',
+  B: '1AGraFVJ7EMeJmfur-LgsCeTET6Bh3aOG6DCfeZtBn6I',
+  C: '17IqxW29JvoR9rEawbjbf9mTW-EQGj50YBBULiR37cCs',
+  D: '1ojUeWl-_XcURLUqqQtr19WYuD-vZ5CjtLjXX5YFMR4U',
+  H: '1K6X83s8jxvVGq4Ponv_yVD7wrUZWDr48NGwLNUgg2wQ',
+  I: '18EkDR5CNsxddNg9s_i529PXhgbsHgRioXDjByY2KlkM',
+  J: '104rNDbYb_8Ke3x35MY7FUsMGzeIbZpDMysdUbLkMB10',
 };
 
 var API_KEY_PROPERTY = 'API_KEY';
@@ -56,11 +54,8 @@ function normalizeBarcode(raw) {
   if (s.indexOf('http') === 0) {
     return '';
   }
-  var digits = s.replace(/\D/g, '');
-  if (digits.length === 12) {
-    return '0' + digits;
-  }
-  return digits;
+  // Digits only — match the sheet value as stored (no UPC→EAN padding).
+  return s.replace(/\D/g, '');
 }
 
 function barcodesMatch(stored, query) {
@@ -82,55 +77,92 @@ function barcodesMatch(stored, query) {
 }
 
 function isValidProductRow(row) {
-  var brand = row[COL.BRAND] ? String(row[COL.BRAND]).trim() : '';
-  if (brand.indexOf('API Error') === 0) {
-    return false;
-  }
+  // Valid if column B has a barcode — "API Error: …" in brand still means
+  // this jar was inventoried for this lid size (OFF lookup just failed).
   var barcode = normalizeBarcode(row[COL.BARCODE]);
   return barcode.length >= 8;
 }
 
+/** Brand cell may hold scrape failures — treat as empty. */
+function cleanBrand(value) {
+  var brand = value ? String(value).trim() : '';
+  if (!brand) {
+    return '';
+  }
+  var lower = brand.toLowerCase();
+  if (
+    lower.indexOf('api error') === 0 ||
+    lower === 'error' ||
+    lower === 'not found'
+  ) {
+    return '';
+  }
+  return brand;
+}
+
+/** Product cell may hold "Not Found" from an old scrape — treat as empty. */
+function cleanProductName(value) {
+  var name = value ? String(value).trim() : '';
+  if (!name) {
+    return '';
+  }
+  if (name.toLowerCase() === 'not found') {
+    return '';
+  }
+  return name;
+}
+
+function getScanSheet(ss) {
+  var sheet = ss.getSheetByName(SCAN_TAB_NAME);
+  if (sheet) {
+    return sheet;
+  }
+  // Size B (and others) may use a different tab name — use the first sheet.
+  var sheets = ss.getSheets();
+  return sheets.length > 0 ? sheets[0] : null;
+}
+
 function sizeCodeFromWorkbookName(name) {
-  var match = String(name).match(/Inventory Size ([ABCDEHIJ])/i);
+  // Matches "Inventory Size A No Product", "Inventory Size C- No Product", etc.
+  var match = String(name).match(/Inventory Size\s*([ABCDEHIJ])/i);
   return match ? match[1].toUpperCase() : null;
-}
-
-function getBoundInventorySpreadsheet() {
-  try {
-    return SpreadsheetApp.getActiveSpreadsheet();
-  } catch (err) {
-    Logger.log('getActiveSpreadsheet failed: ' + err);
-    return null;
-  }
-}
-
-function openInventorySpreadsheet(sizeCode) {
-  var ss = getBoundInventorySpreadsheet();
-  if (!ss) {
-    return null;
-  }
-  var boundSize = sizeCodeFromWorkbookName(ss.getName());
-  if (boundSize === sizeCode) {
-    return ss;
-  }
-  var expectedId = SPREADSHEET_BY_SIZE[sizeCode];
-  if (expectedId && ss.getId() === expectedId) {
-    return ss;
-  }
-  return null;
 }
 
 function inventoryFileNameForSize(sizeCode) {
   return 'Inventory Size ' + sizeCode + ' No Product';
 }
 
+function configuredSizeCodes() {
+  var list = [];
+  for (var i = 0; i < SIZE_CODES.length; i++) {
+    var code = SIZE_CODES[i];
+    if (SPREADSHEET_BY_SIZE[code]) {
+      list.push(code);
+    }
+  }
+  return list;
+}
+
+function openInventorySpreadsheet(sizeCode) {
+  var id = SPREADSHEET_BY_SIZE[sizeCode];
+  if (!id) {
+    return null;
+  }
+  try {
+    return SpreadsheetApp.openById(id);
+  } catch (err) {
+    Logger.log('openById failed for size ' + sizeCode + ': ' + err);
+    return null;
+  }
+}
+
 function findBarcodeInSpreadsheet(ss, sizeCode, queryBarcode) {
-  var sheet = ss.getSheetByName(SCAN_TAB_NAME);
+  var sheet = getScanSheet(ss);
   if (!sheet) {
     return null;
   }
   var values = sheet.getDataRange().getValues();
-  // Sheet has no header row — data starts on row 1 (index 0).
+  // May include a header row — skipped by isValidProductRow (no digits).
   for (var row = 0; row < values.length; row++) {
     if (!isValidProductRow(values[row])) {
       continue;
@@ -142,11 +174,9 @@ function findBarcodeInSpreadsheet(ss, sizeCode, queryBarcode) {
       found: true,
       sizeCode: sizeCode,
       barcode: normalizeBarcode(values[row][COL.BARCODE]),
-      brand: values[row][COL.BRAND] ? String(values[row][COL.BRAND]).trim() : '',
-      productName: values[row][COL.PRODUCT]
-        ? String(values[row][COL.PRODUCT]).trim()
-        : '',
-      tabName: SCAN_TAB_NAME,
+      brand: cleanBrand(values[row][COL.BRAND]),
+      productName: cleanProductName(values[row][COL.PRODUCT]),
+      tabName: sheet.getName(),
       spreadsheetName: ss.getName(),
     };
   }
@@ -172,40 +202,63 @@ function jsonResponse(obj) {
 }
 
 function healthCheck() {
-  var ss = getBoundInventorySpreadsheet();
-  if (!ss) {
-    return {
-      ok: false,
-      error: 'Script must be bound to an inventory workbook (Extensions → Apps Script from the sheet file).',
-    };
+  var sizes = [];
+  for (var i = 0; i < SIZE_CODES.length; i++) {
+    var code = SIZE_CODES[i];
+    var id = SPREADSHEET_BY_SIZE[code];
+    if (!id) {
+      sizes.push({ sizeCode: code, configured: false });
+      continue;
+    }
+    var ss = openInventorySpreadsheet(code);
+    if (!ss) {
+      sizes.push({
+        sizeCode: code,
+        configured: true,
+        ok: false,
+        error: 'open_failed',
+        spreadsheetId: id,
+      });
+      continue;
+    }
+    var sheet = getScanSheet(ss);
+    sizes.push({
+      sizeCode: code,
+      configured: true,
+      ok: true,
+      spreadsheetName: ss.getName(),
+      spreadsheetId: id,
+      tabFound: !!sheet,
+      tabName: sheet ? sheet.getName() : SCAN_TAB_NAME,
+      rowCount: sheet ? sheet.getLastRow() : 0,
+    });
   }
-
-  var boundSize = sizeCodeFromWorkbookName(ss.getName());
-  var sheet = ss.getSheetByName(SCAN_TAB_NAME);
-  return {
-    ok: true,
-    spreadsheetName: ss.getName(),
-    sizeCode: boundSize,
-    tabFound: !!sheet,
-    tabName: SCAN_TAB_NAME,
-    rowCount: sheet ? sheet.getLastRow() : 0,
-  };
+  return { ok: true, sizes: sizes };
 }
 
+/** Search every configured size workbook; first hit wins. */
 function findBarcode(barcode) {
   var normalized = normalizeBarcode(barcode);
   if (!normalized) {
     return { found: false, error: 'missing_barcode' };
   }
 
-  var ss = getBoundInventorySpreadsheet();
-  if (!ss) {
-    return { found: false, barcode: normalized, error: 'no_bound_spreadsheet' };
+  var codes = configuredSizeCodes();
+  if (codes.length === 0) {
+    return {
+      found: false,
+      barcode: normalized,
+      error: 'no_spreadsheets_configured',
+    };
   }
 
-  var boundSize = sizeCodeFromWorkbookName(ss.getName());
-  if (boundSize) {
-    var hit = findBarcodeInSpreadsheet(ss, boundSize, barcode);
+  for (var i = 0; i < codes.length; i++) {
+    var sizeCode = codes[i];
+    var ss = openInventorySpreadsheet(sizeCode);
+    if (!ss) {
+      continue;
+    }
+    var hit = findBarcodeInSpreadsheet(ss, sizeCode, barcode);
     if (hit) {
       return hit;
     }
@@ -245,7 +298,7 @@ function registerBarcode(params) {
     };
   }
 
-  var sheet = ss.getSheetByName(SCAN_TAB_NAME);
+  var sheet = getScanSheet(ss);
   if (!sheet) {
     return {
       ok: false,
@@ -264,7 +317,7 @@ function registerBarcode(params) {
     ok: true,
     sizeCode: sizeCode,
     barcode: barcode,
-    tabName: SCAN_TAB_NAME,
+    tabName: sheet.getName(),
     spreadsheetName: ss.getName(),
   };
 }
@@ -322,43 +375,59 @@ function doPost(e) {
 }
 
 /**
- * Run this FIRST. Uses only the bound workbook — no openById.
- * If you see "Google hasn't verified this app": Advanced → Go to project (unsafe) → Allow.
+ * Run this FIRST after adding a new size ID.
+ * Allow access when prompted (needs permission to open other workbooks).
  */
 function runRequestAuthorization() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  Logger.log('Bound to: "' + ss.getName() + '" id=' + ss.getId());
-  var boundSize = sizeCodeFromWorkbookName(ss.getName());
-  Logger.log('Detected lid size: ' + (boundSize || 'UNKNOWN — rename file to "Inventory Size X No Product"'));
-  var sheet = ss.getSheetByName(SCAN_TAB_NAME);
-  Logger.log('Tab "' + SCAN_TAB_NAME + '": ' + (sheet ? 'OK (' + sheet.getLastRow() + ' rows)' : 'MISSING'));
+  var codes = configuredSizeCodes();
+  Logger.log('Configured sizes: ' + codes.join(', '));
+  for (var i = 0; i < codes.length; i++) {
+    var code = codes[i];
+    var ss = openInventorySpreadsheet(code);
+    if (!ss) {
+      Logger.log('Size ' + code + ': FAILED to open');
+      continue;
+    }
+    var detected = sizeCodeFromWorkbookName(ss.getName());
+    var sheet = getScanSheet(ss);
+    Logger.log(
+      'Size ' +
+        code +
+        ': "' +
+        ss.getName() +
+        '" id=' +
+        ss.getId() +
+        ' detected=' +
+        (detected || '?') +
+        ' tab=' +
+        (sheet ? '"' + sheet.getName() + '" OK (' + sheet.getLastRow() + ' rows)' : 'MISSING'),
+    );
+  }
   Logger.log('Authorization OK.');
 }
 
 /** Run from editor (▶) — check View → Executions / Logs. */
 function runTestLookup() {
-  var sample = '688267125201';
-  var result = findBarcode(sample);
-  Logger.log('lookup ' + sample + ': ' + JSON.stringify(result));
+  var samples = {
+    A: '910001033585',
+    B: '810091780732',
+    C: '854349008117',
+    D: '73214001606',
+    H: '70796600340',
+    I: '4099100044683',
+  };
+  var codes = Object.keys(samples);
+  for (var i = 0; i < codes.length; i++) {
+    var code = codes[i];
+    var barcode = samples[code];
+    Logger.log(
+      'lookup ' + code + ' ' + barcode + ': ' + JSON.stringify(findBarcode(barcode)),
+    );
+  }
 }
 
-/** Lists bound workbook and tab status. */
+/** Lists every configured workbook and tab status. */
 function runTestListTabs() {
-  var ss = getBoundInventorySpreadsheet();
-  if (!ss) {
-    Logger.log('No bound spreadsheet. Open this script from Extensions → Apps Script inside the inventory file.');
-    return;
-  }
-  var boundSize = sizeCodeFromWorkbookName(ss.getName());
-  var sheet = ss.getSheetByName(SCAN_TAB_NAME);
-  Logger.log(
-    'Size ' +
-      (boundSize || '?') +
-      ' "' +
-      ss.getName() +
-      '": tab "' +
-      SCAN_TAB_NAME +
-      '" ' +
-      (sheet ? 'OK' : 'MISSING'),
-  );
+  var report = healthCheck();
+  Logger.log(JSON.stringify(report, null, 2));
 }

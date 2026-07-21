@@ -9,7 +9,7 @@ export type ProductScanSession = {
   inventoryBrand?: string;
   inventoryProductName?: string;
   inventoryTabName?: string;
-  /** From Open Food Facts (optional). */
+  /** From Open Food Facts (optional enrichment when sheet lacks brand/name). */
   openFoodFacts?: OpenFoodFactsProduct;
   /** Set after auto-register attempt on ScanResult. */
   registerAttempted?: boolean;

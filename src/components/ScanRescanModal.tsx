@@ -9,7 +9,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SCAN_GUIDE_COPY } from '../copy/scanGuideCopy';
 import type { ScanRescanModalCopy } from '../vision/scanSessionCopy';
-import ScanDebugCopyPanel from './ScanDebugCopyPanel';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { ms } from '../theme/scale';
@@ -17,7 +16,6 @@ import { ms } from '../theme/scale';
 type ScanRescanModalProps = {
   visible: boolean;
   content: ScanRescanModalCopy | null;
-  debugLog?: string | null;
   onScanAgain: () => void;
   onSetupGuide?: () => void;
 };
@@ -25,7 +23,6 @@ type ScanRescanModalProps = {
 const ScanRescanModal = ({
   visible,
   content,
-  debugLog,
   onScanAgain,
   onSetupGuide,
 }: ScanRescanModalProps) => {
@@ -46,12 +43,6 @@ const ScanRescanModal = ({
           },
         ]}
       >
-        {debugLog != null && debugLog.length > 0 ? (
-          <View style={styles.debugSection}>
-            <ScanDebugCopyPanel debugLog={debugLog} compact />
-          </View>
-        ) : null}
-
         <View style={styles.iconWrap}>
           <Text style={styles.iconText}>!</Text>
         </View>
@@ -85,12 +76,8 @@ const ScanRescanModal = ({
         </TouchableOpacity>
 
         {onSetupGuide != null ? (
-          <Pressable
-            onPress={onSetupGuide}
-            hitSlop={8}
-            accessibilityLabel={SCAN_GUIDE_COPY.verificationRescanSetupGuideLink}
-          >
-            <Text style={styles.setupGuideLink}>
+          <Pressable onPress={onSetupGuide} style={styles.secondaryLink}>
+            <Text style={styles.secondaryLinkText}>
               {SCAN_GUIDE_COPY.verificationRescanSetupGuideLink}
             </Text>
           </Pressable>
@@ -104,70 +91,61 @@ export default ScanRescanModal;
 
 const styles = StyleSheet.create({
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: colors.overlay,
+    ...StyleSheet.absoluteFill,
+    zIndex: 40,
+    backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: ms(22),
-    zIndex: 30,
+    paddingHorizontal: ms(20),
   },
   card: {
-    width: '100%',
-    maxWidth: ms(360),
-    backgroundColor: colors.background,
-    borderRadius: ms(24),
-    paddingHorizontal: ms(22),
-    paddingTop: ms(28),
-    paddingBottom: ms(22),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: ms(8) },
-    shadowOpacity: 0.18,
-    shadowRadius: ms(20),
-    elevation: 8,
+    backgroundColor: colors.surface,
+    borderRadius: ms(20),
+    paddingVertical: ms(22),
+    paddingHorizontal: ms(20),
+    gap: ms(10),
   },
   iconWrap: {
     alignSelf: 'center',
-    width: ms(52),
-    height: ms(52),
-    borderRadius: ms(26),
+    width: ms(40),
+    height: ms(40),
+    borderRadius: ms(20),
     backgroundColor: colors.warningMuted,
-    borderWidth: ms(2),
-    borderColor: colors.warning,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: ms(16),
+    marginBottom: ms(4),
   },
   iconText: {
-    fontFamily: fonts.semiBold,
-    fontSize: ms(26),
+    fontFamily: fonts.bold,
+    fontSize: ms(18),
     color: colors.warning,
-    lineHeight: ms(30),
   },
   title: {
-    fontFamily: fonts.semiBold,
-    fontSize: ms(22),
+    fontFamily: fonts.bold,
+    fontSize: ms(20),
+    lineHeight: ms(26),
+    letterSpacing: -0.3,
     color: colors.text,
     textAlign: 'center',
-    marginBottom: ms(8),
   },
   subtitle: {
     fontFamily: fonts.regular,
-    fontSize: ms(15),
+    fontSize: ms(14),
+    lineHeight: ms(20),
     color: colors.textSecondary,
     textAlign: 'center',
-    lineHeight: ms(22),
-    marginBottom: ms(20),
+    marginBottom: ms(4),
   },
   stepsHeading: {
-    fontFamily: fonts.semiBold,
-    fontSize: ms(13),
-    color: colors.text,
-    letterSpacing: 0.3,
-    marginBottom: ms(10),
+    fontFamily: fonts.medium,
+    fontSize: ms(11),
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: colors.textMuted,
+    marginTop: ms(4),
   },
   stepsList: {
-    gap: ms(10),
-    marginBottom: ms(22),
+    gap: ms(8),
+    marginBottom: ms(8),
   },
   stepRow: {
     flexDirection: 'row',
@@ -185,36 +163,36 @@ const styles = StyleSheet.create({
   },
   stepBadgeText: {
     fontFamily: fonts.semiBold,
-    fontSize: ms(12),
+    fontSize: ms(11),
     color: colors.primaryDark,
   },
   stepText: {
     flex: 1,
     fontFamily: fonts.regular,
     fontSize: ms(14),
-    color: colors.text,
     lineHeight: ms(20),
+    color: colors.text,
   },
   primaryButton: {
     backgroundColor: colors.primary,
     borderRadius: ms(50),
-    paddingVertical: ms(15),
+    paddingVertical: ms(14),
     alignItems: 'center',
-    marginBottom: ms(12),
+    minHeight: ms(48),
+    justifyContent: 'center',
   },
   primaryButtonText: {
     fontFamily: fonts.semiBold,
-    fontSize: ms(16),
+    fontSize: ms(15),
     color: colors.white,
   },
-  setupGuideLink: {
+  secondaryLink: {
+    alignSelf: 'center',
+    paddingVertical: ms(8),
+  },
+  secondaryLinkText: {
     fontFamily: fonts.medium,
     fontSize: ms(14),
-    color: colors.primaryDark,
-    textAlign: 'center',
-    textDecorationLine: 'underline',
-  },
-  debugSection: {
-    marginBottom: ms(16),
+    color: colors.textSecondary,
   },
 });

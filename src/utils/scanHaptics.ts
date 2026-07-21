@@ -24,4 +24,16 @@ export const scanHaptics = {
   goodFit(): void {
     ReactNativeHapticFeedback.trigger('impactMedium', options);
   },
+  /** Verre Assistant opens / step appears. */
+  assistantStep(): void {
+    ReactNativeHapticFeedback.trigger('impactMedium', options);
+  },
+  /** Advance to next assistant step. */
+  assistantAdvance(): void {
+    ReactNativeHapticFeedback.trigger('impactLight', options);
+  },
+  /** Finish assistant coaching. */
+  assistantDone(): void {
+    ReactNativeHapticFeedback.trigger('notificationSuccess', options);
+  },
 };

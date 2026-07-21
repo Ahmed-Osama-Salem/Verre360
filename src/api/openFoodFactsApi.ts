@@ -16,7 +16,8 @@ export type OpenFoodFactsLookupResult =
   | { found: false; barcode: string; status?: number };
 
 /**
- * Fetch product metadata from Open Food Facts (enrichment only — not lid size).
+ * Optional product metadata from Open Food Facts.
+ * Used only when the sheet row is missing brand/name — never for lid size.
  */
 export async function lookupOpenFoodFactsProduct(
   barcode: string,

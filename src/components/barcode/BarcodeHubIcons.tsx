@@ -16,13 +16,20 @@ import { ms } from '../../theme/scale';
 const ICON_SIZE = ms(28);
 
 type AnimatedHubIconProps = {
-  /** Stagger loop start so the three icons feel offset. */
+  /** Stagger loop start so icons feel offset when shown together. */
   delayMs?: number;
+  /** Use white strokes when the icon sits on a filled primary surface. */
+  onPrimary?: boolean;
 };
 
-export function AnimatedBarcodeScanIcon({ delayMs = 0 }: AnimatedHubIconProps) {
+export function AnimatedBarcodeScanIcon({
+  delayMs = 0,
+  onPrimary = false,
+}: AnimatedHubIconProps) {
   const lineY = useSharedValue(0);
   const glow = useSharedValue(0.4);
+  const stroke = onPrimary ? colors.white : colors.primaryDark;
+  const line = onPrimary ? colors.white : colors.primary;
 
   useEffect(() => {
     lineY.value = withDelay(
@@ -54,13 +61,17 @@ export function AnimatedBarcodeScanIcon({ delayMs = 0 }: AnimatedHubIconProps) {
     opacity: 0.55 + glow.value * 0.45,
   }));
 
+  const cornerStyle = { borderColor: stroke };
+
   return (
     <View style={styles.scanFrame}>
-      <View style={styles.scanCornerTL} />
-      <View style={styles.scanCornerTR} />
-      <View style={styles.scanCornerBL} />
-      <View style={styles.scanCornerBR} />
-      <Animated.View style={[styles.scanLine, lineStyle]} />
+      <View style={[styles.scanCornerTL, cornerStyle]} />
+      <View style={[styles.scanCornerTR, cornerStyle]} />
+      <View style={[styles.scanCornerBL, cornerStyle]} />
+      <View style={[styles.scanCornerBR, cornerStyle]} />
+      <Animated.View
+        style={[styles.scanLine, { backgroundColor: line }, lineStyle]}
+      />
     </View>
   );
 }

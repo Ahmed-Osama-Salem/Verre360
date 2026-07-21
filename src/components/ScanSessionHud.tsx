@@ -123,20 +123,6 @@ const ScanSessionHud = ({
     [productSession],
   );
 
-  const productMeta = useMemo(() => {
-    if (productDisplay == null) {
-      return null;
-    }
-    const parts: string[] = [];
-    if (productDisplay.brand) {
-      parts.push(productDisplay.brand);
-    }
-    if (productDisplay.sizeCode) {
-      parts.push(`Size ${productDisplay.sizeCode}`);
-    }
-    return parts.length > 0 ? parts.join(' · ') : null;
-  }, [productDisplay]);
-
   const screenTitle =
     productDisplay != null && density !== 'regular'
       ? productDisplay.name
@@ -188,17 +174,22 @@ const ScanSessionHud = ({
             ) : (
               <View style={[styles.productThumb, styles.thumbnailPlaceholder]}>
                 <Text style={styles.placeholderLetter}>
-                  {productDisplay.name.charAt(0).toUpperCase()}
+                  {productDisplay.isUnknown ? '▦' : '●'}
                 </Text>
               </View>
             )}
             <View style={styles.productText}>
+              {productDisplay.eyebrow ? (
+                <Text style={styles.productEyebrow} numberOfLines={1}>
+                  {productDisplay.eyebrow}
+                </Text>
+              ) : null}
               <Text style={styles.productName} numberOfLines={1}>
                 {productDisplay.name}
               </Text>
-              {productMeta ? (
+              {productDisplay.metaLine ? (
                 <Text style={styles.productMetaLine} numberOfLines={1}>
-                  {productMeta}
+                  {productDisplay.metaLine}
                 </Text>
               ) : null}
             </View>
@@ -337,6 +328,13 @@ const styles = StyleSheet.create({
   productText: {
     flex: 1,
     gap: hudMs(1),
+  },
+  productEyebrow: {
+    fontFamily: fonts.medium,
+    fontSize: hudMs(9),
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+    color: colors.primaryDark,
   },
   productName: {
     fontFamily: fonts.semiBold,

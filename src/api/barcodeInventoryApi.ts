@@ -59,6 +59,23 @@ function parseSizeCode(value: unknown): LidSizeCode | null {
   return null;
 }
 
+/** Clear scrape placeholders so OFF can fill gaps. */
+function cleanInventoryText(value: unknown): string {
+  const text = String(value ?? '').trim();
+  if (!text) {
+    return '';
+  }
+  const lower = text.toLowerCase();
+  if (
+    lower.startsWith('api error') ||
+    lower === 'error' ||
+    lower === 'not found'
+  ) {
+    return '';
+  }
+  return text;
+}
+
 /**
  * Look up a barcode across all "Inventory Size X No Product" tabs via Apps Script.
  */
@@ -95,8 +112,8 @@ export async function lookupBarcodeInInventory(
       found: true,
       sizeCode,
       barcode: String(data.barcode ?? barcode),
-      brand: String(data.brand ?? ''),
-      productName: String(data.productName ?? ''),
+      brand: cleanInventoryText(data.brand),
+      productName: cleanInventoryText(data.productName),
       tabName:
         typeof data.tabName === 'string' ? data.tabName : undefined,
     };

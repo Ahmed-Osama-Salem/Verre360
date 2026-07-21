@@ -1,35 +1,35 @@
 import React from 'react';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import Home from '../Screens/Home';
 import ScanFlowStack from './ScanFlowStack';
 import Orders from '../Screens/Orders';
 import Shop from '../Screens/Shop';
 import Account from '../Screens/Account';
-import CustomTabBar from '../components/CustomTabBar';
 import type { MainTabParamList } from './types';
 
-const Tab = createBottomTabNavigator<MainTabParamList>();
+const Stack = createNativeStackNavigator<MainTabParamList>();
 
-function TabBar(props: BottomTabBarProps) {
-  return <CustomTabBar {...props} />;
-}
-
+/**
+ * Guided-funnel container. Formerly a bottom-tab navigator; the tab bar was
+ * removed for the single-purpose flow, so this is now a plain stack that opens
+ * directly on the scan/identify flow ("Scan").
+ *
+ * Home / Orders / Shop / Account stay registered so existing navigate() targets
+ * still resolve (and so they can be surfaced again later behind a menu), but
+ * they are off the critical path — nothing on the funnel routes into them.
+ */
 const MainTabs = () => {
   return (
-    <Tab.Navigator
-      tabBar={TabBar}
-      screenOptions={{
-        headerShown: false,
-        animation: 'shift',
-      }}
+    <Stack.Navigator
+      screenOptions={{ headerShown: false }}
+      initialRouteName="Scan"
     >
-      <Tab.Screen name="Home" component={Home} />
-      <Tab.Screen name="Orders" component={Orders} />
-      <Tab.Screen name="Scan" component={ScanFlowStack} />
-      <Tab.Screen name="Shop" component={Shop} />
-      <Tab.Screen name="Account" component={Account} />
-    </Tab.Navigator>
+      <Stack.Screen name="Scan" component={ScanFlowStack} />
+      <Stack.Screen name="Home" component={Home} />
+      <Stack.Screen name="Orders" component={Orders} />
+      <Stack.Screen name="Shop" component={Shop} />
+      <Stack.Screen name="Account" component={Account} />
+    </Stack.Navigator>
   );
 };
 

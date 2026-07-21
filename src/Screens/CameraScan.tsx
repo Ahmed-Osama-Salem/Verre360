@@ -39,7 +39,6 @@ import ScanGuideOverlay, {
 } from '../components/ScanGuideOverlay';
 import ScanCoachSheet from '../components/ScanCoachSheet';
 import ScanRescanModal from '../components/ScanRescanModal';
-import ScanDebugCopyPanel from '../components/ScanDebugCopyPanel';
 import ScanSessionHud from '../components/ScanSessionHud';
 import ScanAura from '../components/ScanAura';
 import CameraScanHeader, {
@@ -80,7 +79,6 @@ import {
   type ScanSessionSummary,
 } from '../vision/scanSessionAggregator';
 import { verifyScanSession } from '../vision/scanSessionVerification';
-import { buildScanDebugReport } from '../vision/scanDebugReport';
 import { logVerificationResult } from '../vision/scanSessionVerificationLog';
 import {
   logSessionOutcomeFromSummary,
@@ -133,6 +131,9 @@ import {
   getScanFrameMetrics,
   getScanHudHostTop,
 } from '../vision/scanGuideLayout';
+import AssistantButton from '../components/assistant/AssistantButton';
+import AssistantStep1Placement from '../components/assistant/steps/AssistantStep1Placement';
+import AssistantStep2Controls from '../components/assistant/steps/AssistantStep2Controls';
 
 type CameraScanRoute = RouteProp<ScanFlowParamList, 'CameraScan'>;
 
@@ -170,6 +171,16 @@ const CameraScan = () => {
     return SCAN_GUIDE_COPY.cameraSubtitle;
   }, [productSession?.flowMode]);
 
+  const cameraFlowTitle = useMemo(() => {
+    if (productSession?.flowMode === 'discovery') {
+      return SCAN_GUIDE_COPY.cameraTitleDiscovery;
+    }
+    if (productSession?.flowMode === 'validation') {
+      return SCAN_GUIDE_COPY.cameraTitleValidation;
+    }
+    return SCAN_GUIDE_COPY.cameraTitle;
+  }, [productSession?.flowMode]);
+
   const insets = useSafeAreaInsets();
   const hudDensity = useScanHudDensity();
   const scanGuideLayout = useMemo(() => getScanFrameMetrics(), []);
@@ -188,6 +199,9 @@ const CameraScan = () => {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isCapturePending, setIsCapturePending] = useState(false);
   const [coachVisible, setCoachVisible] = useState(true);
+  // 0 = hidden. Each step is an isolated component keyed to its own number;
+  // Done on a step advances to the next one. No persistence, no CV coupling.
+  const [assistantStep, setAssistantStep] = useState(0);
 
   const [sceneMode, setSceneMode] = useState<SceneMode>('auto');
   const [scanActive, setScanActive] = useState(false);
@@ -201,7 +215,6 @@ const CameraScan = () => {
   const [rescanModal, setRescanModal] = useState<ScanRescanModalCopy | null>(
     null,
   );
-  const [sessionDebugLog, setSessionDebugLog] = useState<string | null>(null);
   const [captureValidated, setCaptureValidated] = useState(false);
   const [lastProbeResult, setLastProbeResult] =
     useState<CircleScanResult | null>(null);
@@ -412,31 +425,6 @@ const CameraScan = () => {
   const dismissRescanModal = useCallback(() => {
     setRescanModal(null);
   }, []);
-
-  // Debug-copy tooling (this report + the copy panels in ScanResult /
-  // ScanRescanModal / the compact bar below) is dev-only — every consumer
-  // already guards on `debugLog != null`, so returning null here in
-  // production hides all of it without touching those components.
-  const buildSessionDebugLog = useCallback(
-    (
-      outcome: 'show' | 'rescan' | 'fail',
-      summary: ScanSessionSummary,
-      verification: ReturnType<typeof verifyScanSession> | null,
-      result: CircleScanResult | null,
-    ) => {
-      if (!__DEV__) {
-        return null;
-      }
-      return buildScanDebugReport({
-        logLines: logLinesRef.current,
-        summary,
-        verification,
-        result,
-        outcome,
-      });
-    },
-    [],
-  );
 
   // Failures surface inside the guide frame — user stays on camera to retry.
   const showScanToast = useCallback(
@@ -866,7 +854,6 @@ const CameraScan = () => {
 
     if (summary.medianMm == null || summary.acceptedCount === 0) {
       logSessionOutcomeFromSummary('fail', summary, null, logSink);
-      setSessionDebugLog(buildSessionDebugLog('fail', summary, null, null));
       showScanFailure(resolveFailureToast(samplesRef.current), [
         ...samplesRef.current,
       ]);
@@ -894,9 +881,6 @@ const CameraScan = () => {
         summary,
         resolvedVerification,
         logSink,
-      );
-      setSessionDebugLog(
-        buildSessionDebugLog('rescan', summary, resolvedVerification, null),
       );
       setRescanModal(getVerificationRescanModalCopy(resolvedVerification));
       scanHaptics.failure();
@@ -953,13 +937,6 @@ const CameraScan = () => {
 
     logSessionOutcomeFromSummary('show', summary, verification, logSink);
 
-    const successDebugLog = buildSessionDebugLog(
-      'show',
-      summary,
-      verification,
-      result,
-    );
-
     // Burst photo saves run in the background during capture/analysis/
     // verification above; only block here if one is still finishing.
     await Promise.all(pendingSaveTasksRef.current);
@@ -973,7 +950,6 @@ const CameraScan = () => {
       filePath: representative.filePath,
       result,
       productSession,
-      debugLog: successDebugLog ?? undefined,
     });
     setIsAnalyzing(false);
   }, [
@@ -984,7 +960,6 @@ const CameraScan = () => {
     showScanFailure,
     resolveFailureToast,
     clearFailureStreak,
-    buildSessionDebugLog,
     productSession,
   ]);
 
@@ -996,7 +971,6 @@ const CameraScan = () => {
     }
     dismissScanToast();
     dismissRescanModal();
-    setSessionDebugLog(null);
     resetSession();
     setScanTimedOut(false);
     scanStartedLiveReadyRef.current = detail.cardFound && detail.lidFound;
@@ -1212,15 +1186,6 @@ const CameraScan = () => {
         logLines: [...logLinesRef.current],
       };
       logSessionOutcomeFromSummary('fail', timeoutSummary, null, appendLog);
-      setSessionDebugLog(
-        buildScanDebugReport({
-          logLines: logLinesRef.current,
-          summary: timeoutSummary,
-          verification: null,
-          result: null,
-          outcome: 'fail',
-        }),
-      );
       setScanActive(false);
       setScanTimedOut(true);
       // Prefer a specific, actionable reason (card / lid / both not detected)
@@ -1363,13 +1328,13 @@ const CameraScan = () => {
   const showSceneModeBar = !coachVisible && !isAnalyzing && !isCapturing;
 
   const showSetupGuideBtn = !coachVisible && !isAnalyzing && !isCapturing;
-
   const header = (
     <CameraScanHeader
       topInset={insets.top}
       onBack={handleBack}
       showSetupGuide={false}
       showSubtitle={false}
+      title={cameraFlowTitle}
       subtitle={cameraFlowSubtitle}
       subtitleVariant="default"
       productSession={showProductInHeader ? productSession : undefined}
@@ -1539,27 +1504,21 @@ const CameraScan = () => {
       {coachVisible ? (
         <ScanCoachSheet onStart={() => setCoachVisible(false)} />
       ) : null}
-
+      <AssistantStep1Placement
+        visible={assistantStep === 1}
+        onDone={() => setAssistantStep(2)}
+      />
+      <AssistantStep2Controls
+        visible={assistantStep === 2}
+        bottomInset={insets.bottom}
+        onDone={() => setAssistantStep(0)}
+      />
       <ScanRescanModal
         visible={rescanModal != null && !coachVisible}
         content={rescanModal}
-        debugLog={sessionDebugLog}
         onScanAgain={dismissRescanModal}
         onSetupGuide={openSetupGuide}
       />
-
-      {sessionDebugLog != null &&
-      scanToast != null &&
-      !scanSessionActive &&
-      !coachVisible &&
-      rescanModal == null ? (
-        <View
-          style={[styles.debugLogBar, { top: insets.top + ms(56) }]}
-          pointerEvents="box-none"
-        >
-          <ScanDebugCopyPanel debugLog={sessionDebugLog} compact />
-        </View>
-      ) : null}
 
       <View
         style={[styles.bottomBar, { paddingBottom: insets.bottom + ms(20) }]}
@@ -1568,6 +1527,13 @@ const CameraScan = () => {
           <Text style={styles.captureLabel}>{captureLabel}</Text>
         ) : null}
         <View style={styles.captureRow}>
+          <AssistantButton
+            onPress={() => {
+              scanHaptics.assistantStep();
+              setAssistantStep(s => (s === 0 ? 1 : 0));
+            }}
+          />
+
           <View style={styles.captureRowSide} />
           <Pressable
             style={({ pressed }) => [
@@ -1747,11 +1713,5 @@ const styles = StyleSheet.create({
   },
   captureButtonDisabled: {
     opacity: 0.5,
-  },
-  debugLogBar: {
-    position: 'absolute',
-    left: ms(20),
-    right: ms(20),
-    zIndex: 25,
   },
 });

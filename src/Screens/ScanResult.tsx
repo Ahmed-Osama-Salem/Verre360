@@ -1,9 +1,9 @@
 import {
   Image,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import React, { useEffect, useMemo, useRef } from 'react';
@@ -11,22 +11,30 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import ScreenHeader from '../components/ScreenHeader';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
 import ScanLidOverlay from '../components/ScanLidOverlay';
-import ScanDebugCopyPanel from '../components/ScanDebugCopyPanel';
 import { getLidRecommendation } from '../catalog/lidCatalog';
 import { registerBarcodeInInventory } from '../api/barcodeInventoryApi';
 import {
-  buildCustomerScanSummaryRows,
   computeMatchPercent,
   formatScanTip,
 } from '../catalog/matchResultFormat';
 import type { AppStackParamList } from '../Navigation/types';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
+import {
+  premiumFadeIn,
+  premiumFadeInUp,
+  pressScaleIn,
+  pressScaleOut,
+} from '../theme/motion';
 import { ms, mvs } from '../theme/scale';
-import { screenStyles, SCREEN_HORIZONTAL_PADDING } from '../theme/screenStyles';
+import { SCREEN_HORIZONTAL_PADDING } from '../theme/screenStyles';
 import { SCAN_GUIDE_COPY } from '../copy/scanGuideCopy';
+import { formatBarcodeDisplay } from '../utils/productSessionDisplay';
 
 type ScanResultRoute = RouteProp<AppStackParamList, 'ScanResult'>;
 type Navigation = NativeStackNavigationProp<AppStackParamList, 'ScanResult'>;
@@ -35,7 +43,7 @@ const ScanResult = () => {
   const navigation = useNavigation<Navigation>();
   const route = useRoute<ScanResultRoute>();
   const insets = useSafeAreaInsets();
-  const { filePath, result, productSession, debugLog } = route.params;
+  const { filePath, result, productSession } = route.params;
   const imageUri = filePath.startsWith('file://')
     ? filePath
     : `file://${filePath}`;
@@ -55,36 +63,34 @@ const ScanResult = () => {
       ? computeMatchPercent(recommendation.absDeltaMm, recommendation.ambiguous)
       : null;
 
-  const scanSummaryRows = useMemo(
-    () =>
-      buildCustomerScanSummaryRows({
-        result,
-        recommendation,
-        matchPercent,
-      }),
-    [result, recommendation, matchPercent],
-  );
-
   const scanTip = formatScanTip(result);
   const scanOverlay = result.scanOverlay ?? result.contourDebug;
   const showLidOverlay = scanOverlay != null;
 
   const registerStartedRef = useRef(false);
 
+  const ctaScale = useSharedValue(1);
+  const ctaAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: ctaScale.value }],
+  }));
+
   const productDisplayName = useMemo(() => {
     if (productSession == null) {
       return null;
     }
-    if (productSession.openFoodFacts?.productName) {
-      return productSession.openFoodFacts.productName;
-    }
     if (productSession.inventoryProductName) {
       return productSession.inventoryProductName;
     }
-    return productSession.barcode;
+    if (productSession.openFoodFacts?.productName) {
+      return productSession.openFoodFacts.productName;
+    }
+    return formatBarcodeDisplay(productSession.barcode);
   }, [productSession]);
 
-  const productImageUrl = productSession?.openFoodFacts?.imageUrl ?? null;
+  const productBrand =
+    productSession?.inventoryBrand ||
+    productSession?.openFoodFacts?.brands ||
+    '';
 
   const sizeMismatch =
     success &&
@@ -105,12 +111,12 @@ const ScanResult = () => {
 
     registerStartedRef.current = true;
     const brand =
-      productSession.openFoodFacts?.brands ??
-      productSession.inventoryBrand ??
+      productSession.inventoryBrand ||
+      productSession.openFoodFacts?.brands ||
       '';
     const productName =
-      productSession.openFoodFacts?.productName ??
-      productSession.inventoryProductName ??
+      productSession.inventoryProductName ||
+      productSession.openFoodFacts?.productName ||
       '';
 
     void registerBarcodeInInventory({
@@ -118,8 +124,6 @@ const ScanResult = () => {
       sizeCode: recommendation.sizeCode,
       brand: brand || undefined,
       productName: productName || undefined,
-    }).then(() => {
-      // Silent — barcode registration is internal only.
     });
   }, [success, recommendation, productSession]);
 
@@ -135,35 +139,63 @@ const ScanResult = () => {
 
   const rescan = () => navigation.goBack();
 
-  return (
-    <View style={screenStyles.screen}>
-      <ScreenHeader
-        title="Your lid"
-        onBack={() => navigation.goBack()}
-        style={{ paddingTop: insets.top + ms(8), marginBottom: ms(12) }}
-      />
+  const eyebrow = success
+    ? SCAN_GUIDE_COPY.resultEyebrowSuccess
+    : SCAN_GUIDE_COPY.resultEyebrowRetry;
 
-      {debugLog != null && debugLog.length > 0 ? (
-        <View style={styles.debugLogTop}>
-          <ScanDebugCopyPanel debugLog={debugLog} />
-        </View>
-      ) : null}
+  return (
+    <View
+      style={[
+        styles.screen,
+        {
+          paddingTop: insets.top + ms(12),
+          paddingBottom: insets.bottom + ms(20),
+        },
+      ]}
+    >
+      <Animated.View entering={premiumFadeIn} style={styles.topBar}>
+        <Pressable
+          onPress={() => navigation.goBack()}
+          style={styles.backBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
+          <Text style={styles.backChevron}>‹</Text>
+        </Pressable>
+      </Animated.View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: insets.bottom + ms(32) },
-        ]}
+        contentContainerStyle={styles.scrollContent}
       >
+        <Animated.View entering={premiumFadeIn} style={styles.hero}>
+          <Text style={styles.eyebrow}>{eyebrow}</Text>
+          <Text style={styles.title} accessibilityRole="header">
+            Your <Text style={styles.titleAccent}>lid</Text>
+          </Text>
+          {success && recommendation != null && matchPercent != null ? (
+            <Text style={styles.subtitle}>
+              {recommendation.subtitle}
+            </Text>
+          ) : (
+            <Text style={styles.subtitle}>
+              {!result.isCircular
+                ? result.failureReason ??
+                  'Center the lid in the guide and try again.'
+                : needsCard
+                ? SCAN_GUIDE_COPY.resultRetryWithCard
+                : recommendation?.subtitle ??
+                  SCAN_GUIDE_COPY.resultRetrySurface}
+            </Text>
+          )}
+        </Animated.View>
 
         {success && recommendation != null && matchPercent != null ? (
-          <View style={styles.successCard}>
-            {matchPercent != null ? (
-              <View style={styles.matchBadge}>
-                <Text style={styles.matchBadgeText}>{matchPercent}% fit</Text>
-              </View>
-            ) : null}
+          <Animated.View entering={premiumFadeInUp(70)} style={styles.card}>
+            <View style={styles.matchPill}>
+              <Text style={styles.matchPillText}>{matchPercent}% fit</Text>
+            </View>
 
             <View style={styles.heroImageFrame}>
               <Image
@@ -173,165 +205,91 @@ const ScanResult = () => {
               />
             </View>
 
-            <Text style={styles.successTitle}>{recommendation.title}</Text>
-            <Text style={styles.successSubtitle}>
-              {recommendation.subtitle}
-            </Text>
+            <Text style={styles.sizeLabel}>{recommendation.title}</Text>
 
-            <View style={styles.cardDivider} />
-
-            <TouchableOpacity
-              style={[screenStyles.primaryButton, styles.designButton]}
-              onPress={goToDesign}
-              activeOpacity={0.88}
-            >
-              <Text style={screenStyles.primaryButtonText}>
-                Design your lid
-              </Text>
-              <Text style={styles.designButtonArrow}>→</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[screenStyles.secondaryButton, styles.rescanButton]}
-              onPress={rescan}
-              activeOpacity={0.88}
-            >
-              <Text style={styles.rescanSpark}>✦</Text>
-              <Text style={screenStyles.secondaryButtonText}>Rescan</Text>
-            </TouchableOpacity>
-          </View>
+            {productSession != null && productDisplayName != null ? (
+              <View style={styles.productBlock}>
+                <Text style={styles.productLabel}>Jar</Text>
+                <Text style={styles.productName} numberOfLines={2}>
+                  {productDisplayName}
+                </Text>
+                {productBrand ? (
+                  <Text style={styles.productBrand} numberOfLines={1}>
+                    {productBrand}
+                  </Text>
+                ) : null}
+                {sizeMismatch ? (
+                  <Text style={styles.warnLine}>
+                    {SCAN_GUIDE_COPY.resultSizeMismatch(
+                      productSession.expectedSizeCode!,
+                      recommendation.sizeCode,
+                    )}
+                  </Text>
+                ) : productSession.flowMode === 'validation' &&
+                  productSession.expectedSizeCode != null ? (
+                  <Text style={styles.saveLine}>
+                    {SCAN_GUIDE_COPY.resultSizeMatch(recommendation.sizeCode)}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+          </Animated.View>
         ) : (
-          <View style={styles.fallbackCard}>
+          <Animated.View entering={premiumFadeInUp(70)} style={styles.card}>
             <Text style={styles.fallbackTitle}>
               {!result.isCircular
-                ? 'We could not detect your lid'
+                ? 'Couldn’t detect your lid'
                 : needsCard
                 ? SCAN_GUIDE_COPY.resultAddCard
-                : 'Could not find a fit'}
+                : 'No fit found'}
             </Text>
-            <Text style={styles.fallbackBody}>
-              {!result.isCircular
-                ? result.failureReason ??
-                  'Center the lid in the guide on a light flat surface and try again.'
-                : needsCard
-                ? SCAN_GUIDE_COPY.resultRetryWithCard
-                : recommendation?.subtitle ??
-                  SCAN_GUIDE_COPY.resultRetrySurface}
-            </Text>
-            <View style={styles.cardDivider} />
-            <TouchableOpacity
-              style={[screenStyles.secondaryButton, styles.rescanButton]}
-              onPress={rescan}
-              activeOpacity={0.88}
-            >
-              <Text style={styles.rescanSpark}>✦</Text>
-              <Text style={screenStyles.secondaryButtonText}>Rescan</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {productSession != null && productDisplayName != null ? (
-          <View style={styles.productCard}>
-            <Text style={screenStyles.sectionEyebrow}>
-              {SCAN_GUIDE_COPY.resultProductEyebrow}
-            </Text>
-            {productImageUrl ? (
-              <View style={styles.productImageFrame}>
-                <Image
-                  source={{ uri: productImageUrl }}
-                  style={styles.productImage}
-                  resizeMode="contain"
+            {showLidOverlay ? (
+              <View style={styles.scanPreview}>
+                <ScanLidOverlay
+                  imageUri={imageUri}
+                  overlay={scanOverlay!}
+                  variant="customer"
                 />
               </View>
-            ) : null}
-            <Text style={styles.productTitle}>{productDisplayName}</Text>
-            {productSession.openFoodFacts?.brands ? (
-              <Text style={styles.productBrand}>
-                {productSession.openFoodFacts.brands}
-              </Text>
-            ) : null}
-            {productSession.expectedSizeCode &&
-            productSession.inventoryBrand &&
-            productSession.inventoryProductName ? (
-              <Text style={styles.productInventoryLine}>
-                {SCAN_GUIDE_COPY.resultInventoryLine(
-                  productSession.expectedSizeCode,
-                  productSession.inventoryBrand,
-                  productSession.inventoryProductName,
-                )}
-              </Text>
-            ) : null}
-            {sizeMismatch && recommendation != null ? (
-              <Text style={styles.sizeComparisonLine}>
-                {SCAN_GUIDE_COPY.resultSizeMismatch(
-                  productSession.expectedSizeCode!,
-                  recommendation.sizeCode,
-                )}
-              </Text>
-            ) : productSession.flowMode === 'validation' &&
-              success &&
-              recommendation != null &&
-              productSession.expectedSizeCode != null &&
-              !sizeMismatch ? (
-              <Text style={styles.sizeMatchLine}>
-                {SCAN_GUIDE_COPY.resultSizeMatch(recommendation.sizeCode)}
-              </Text>
-            ) : null}
-          </View>
+            ) : (
+              <View style={styles.scanPreview}>
+                <Image
+                  source={{ uri: imageUri }}
+                  style={styles.scanImage}
+                  resizeMode="cover"
+                />
+              </View>
+            )}
+            {scanTip ? <Text style={styles.tipText}>{scanTip}</Text> : null}
+          </Animated.View>
+        )}
+      </ScrollView>
+
+      <Animated.View entering={premiumFadeInUp(140)} style={styles.footer}>
+        {success && recommendation != null ? (
+          <Animated.View style={ctaAnimStyle}>
+            <Pressable
+              onPress={goToDesign}
+              onPressIn={() => pressScaleIn(ctaScale)}
+              onPressOut={() => pressScaleOut(ctaScale)}
+              style={styles.primaryButton}
+              accessibilityRole="button"
+              accessibilityLabel="Design your lid"
+            >
+              <Text style={styles.primaryButtonText}>Design your lid</Text>
+            </Pressable>
+          </Animated.View>
         ) : null}
 
-        <View style={styles.scanSection}>
-          <Text style={screenStyles.sectionEyebrow}>Your scan</Text>
-          {showLidOverlay ? (
-            <ScanLidOverlay
-              imageUri={imageUri}
-              overlay={scanOverlay!}
-              variant="customer"
-            />
-          ) : (
-            <View style={styles.scanImageCard}>
-              <Image
-                source={{ uri: imageUri }}
-                style={styles.scanImage}
-                resizeMode="cover"
-              />
-            </View>
-          )}
-
-          <View style={styles.summaryCard}>
-            <Text style={styles.summaryTitle}>Scan summary</Text>
-            {scanSummaryRows.map(row => (
-              <View key={row.label} style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>{row.label}</Text>
-                <Text
-                  style={[
-                    styles.summaryValue,
-                    row.positive === true && styles.summaryValuePositive,
-                    row.positive === false && styles.summaryValueNegative,
-                  ]}
-                >
-                  {row.value}
-                </Text>
-              </View>
-            ))}
-          </View>
-
-          {scanTip ? (
-            <View style={styles.tipCard}>
-              <Text style={styles.tipTitle}>Tip</Text>
-              <Text style={styles.tipText}>{scanTip}</Text>
-            </View>
-          ) : null}
-        </View>
-
-        <TouchableOpacity
-          style={styles.homeLink}
-          onPress={() => navigation.navigate('MainTabs', { screen: 'Home' })}
-          activeOpacity={0.7}
+        <Pressable
+          onPress={rescan}
+          style={styles.secondaryLink}
+          accessibilityRole="button"
+          accessibilityLabel="Rescan"
         >
-          <Text style={styles.homeLinkText}>Back to Home</Text>
-        </TouchableOpacity>
-      </ScrollView>
+          <Text style={styles.secondaryLinkText}>Rescan</Text>
+        </Pressable>
+      </Animated.View>
     </View>
   );
 };
@@ -339,233 +297,185 @@ const ScanResult = () => {
 export default ScanResult;
 
 const styles = StyleSheet.create({
-  debugLogTop: {
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
     paddingHorizontal: SCREEN_HORIZONTAL_PADDING,
+  },
+  topBar: {
     marginBottom: ms(12),
   },
-  scrollContent: {
-    paddingHorizontal: SCREEN_HORIZONTAL_PADDING,
-    gap: ms(22),
+  backBtn: {
+    width: ms(36),
+    height: ms(36),
+    borderRadius: ms(18),
+    backgroundColor: colors.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  successCard: {
+  backChevron: {
+    fontFamily: fonts.regular,
+    fontSize: ms(24),
+    lineHeight: ms(28),
+    marginTop: -ms(2),
+    color: colors.primaryDark,
+  },
+  scrollContent: {
+    gap: ms(18),
+    paddingBottom: ms(12),
+  },
+  hero: {
+    marginBottom: ms(4),
+  },
+  eyebrow: {
+    fontFamily: fonts.medium,
+    fontSize: ms(11),
+    letterSpacing: 1.1,
+    textTransform: 'uppercase',
+    color: colors.primaryDark,
+    marginBottom: ms(8),
+  },
+  title: {
+    fontFamily: fonts.bold,
+    fontSize: ms(28),
+    lineHeight: ms(34),
+    letterSpacing: -0.7,
+    color: colors.text,
+    marginBottom: ms(8),
+  },
+  titleAccent: {
+    fontFamily: fonts.bold,
+    color: colors.primaryDark,
+  },
+  subtitle: {
+    fontFamily: fonts.regular,
+    fontSize: ms(15),
+    lineHeight: ms(22),
+    color: colors.textSecondary,
+    maxWidth: ms(320),
+  },
+  card: {
     backgroundColor: colors.surface,
-    borderRadius: ms(22),
+    borderRadius: ms(20),
     borderWidth: 1,
     borderColor: colors.border,
-    padding: ms(20),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: ms(6) },
-    shadowOpacity: 0.06,
-    shadowRadius: ms(16),
-    elevation: 3,
+    paddingVertical: ms(18),
+    paddingHorizontal: ms(18),
+    gap: ms(10),
   },
-  matchBadge: {
-    alignSelf: 'center',
-    backgroundColor: colors.primaryDark,
-    paddingVertical: ms(8),
-    paddingHorizontal: ms(22),
-    borderRadius: ms(50),
-    marginBottom: ms(16),
+  matchPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.primaryMuted,
+    paddingVertical: ms(5),
+    paddingHorizontal: ms(10),
+    borderRadius: ms(20),
   },
-  matchBadgeText: {
+  matchPillText: {
     fontFamily: fonts.semiBold,
-    fontSize: ms(13),
-    color: colors.white,
-    letterSpacing: 0.3,
+    fontSize: ms(11),
+    letterSpacing: 0.2,
+    color: colors.primaryDark,
   },
   heroImageFrame: {
-    borderRadius: ms(16),
+    borderRadius: ms(14),
     overflow: 'hidden',
     backgroundColor: colors.primaryMuted,
-    marginBottom: ms(16),
   },
   heroImage: {
     width: '100%',
-    height: mvs(200),
+    height: mvs(160),
   },
-  successTitle: {
+  sizeLabel: {
     fontFamily: fonts.bold,
-    fontSize: ms(26),
-    lineHeight: ms(32),
+    fontSize: ms(22),
+    lineHeight: ms(28),
+    letterSpacing: -0.4,
     color: colors.text,
-    textAlign: 'center',
-    marginBottom: ms(8),
   },
-  successSubtitle: {
-    fontFamily: fonts.regular,
-    fontSize: ms(15),
-    lineHeight: ms(22),
-    color: colors.textSecondary,
-    textAlign: 'center',
+  productBlock: {
+    marginTop: ms(4),
+    paddingTop: ms(12),
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+    gap: ms(3),
   },
-  cardDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
-    marginVertical: ms(18),
-  },
-  designButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: ms(8),
-    marginBottom: ms(12),
-  },
-  designButtonArrow: {
-    fontFamily: fonts.semiBold,
-    fontSize: ms(18),
-    color: colors.white,
-  },
-  rescanButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: ms(8),
-  },
-  rescanSpark: {
-    fontFamily: fonts.regular,
-    fontSize: ms(14),
-    color: colors.primaryDark,
-  },
-  fallbackCard: {
-    backgroundColor: colors.surface,
-    borderRadius: ms(22),
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: ms(20),
-  },
-  fallbackTitle: {
-    fontFamily: fonts.bold,
-    fontSize: ms(24),
-    color: colors.text,
-    marginBottom: ms(8),
-  },
-  fallbackBody: {
-    fontFamily: fonts.regular,
-    fontSize: ms(15),
-    lineHeight: ms(22),
-    color: colors.textSecondary,
-  },
-  scanSection: {
-    gap: ms(12),
-  },
-  scanImageCard: {
-    borderRadius: ms(16),
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceMuted,
-  },
-  scanImage: {
-    width: '100%',
-    height: mvs(240),
-  },
-  summaryCard: {
-    borderRadius: ms(16),
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    padding: ms(16),
-    gap: ms(12),
-  },
-  summaryTitle: {
-    fontFamily: fonts.semiBold,
-    fontSize: ms(16),
-    color: colors.text,
+  productLabel: {
+    fontFamily: fonts.medium,
+    fontSize: ms(10),
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: colors.textMuted,
     marginBottom: ms(2),
   },
-  summaryRow: {
-    gap: ms(4),
-  },
-  summaryLabel: {
-    fontFamily: fonts.medium,
-    fontSize: ms(12),
-    color: colors.textMuted,
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-  },
-  summaryValue: {
-    fontFamily: fonts.regular,
-    fontSize: ms(15),
-    lineHeight: ms(21),
-    color: colors.textSecondary,
-  },
-  summaryValuePositive: {
-    color: colors.primaryDark,
-    fontFamily: fonts.medium,
-  },
-  summaryValueNegative: {
-    color: colors.error,
-    fontFamily: fonts.medium,
-  },
-  tipCard: {
-    borderRadius: ms(12),
-    borderWidth: 1,
-    borderColor: colors.primaryLight,
-    backgroundColor: colors.primaryMuted,
-    padding: ms(14),
-    gap: ms(4),
-  },
-  tipTitle: {
+  productName: {
     fontFamily: fonts.semiBold,
-    fontSize: ms(14),
-    color: colors.primaryDark,
-  },
-  tipText: {
-    fontFamily: fonts.regular,
-    fontSize: ms(14),
-    color: colors.textSecondary,
+    fontSize: ms(15),
     lineHeight: ms(20),
-  },
-  homeLink: {
-    alignSelf: 'center',
-    paddingVertical: ms(8),
-  },
-  homeLinkText: {
-    fontFamily: fonts.medium,
-    fontSize: ms(15),
-    color: colors.primaryDark,
-  },
-  productCard: {
-    ...screenStyles.card,
-    gap: ms(8),
-  },
-  productImageFrame: {
-    borderRadius: ms(12),
-    overflow: 'hidden',
-    backgroundColor: colors.surfaceMuted,
-    marginTop: ms(4),
-    marginBottom: ms(4),
-  },
-  productImage: {
-    width: '100%',
-    height: mvs(140),
-  },
-  productTitle: {
-    fontFamily: fonts.semiBold,
-    fontSize: ms(18),
     color: colors.text,
   },
   productBrand: {
     fontFamily: fonts.regular,
-    fontSize: ms(14),
+    fontSize: ms(13),
     color: colors.textSecondary,
   },
-  productInventoryLine: {
+  saveLine: {
     fontFamily: fonts.medium,
-    fontSize: ms(13),
+    fontSize: ms(12),
     color: colors.primaryDark,
     marginTop: ms(4),
   },
-  sizeComparisonLine: {
+  warnLine: {
     fontFamily: fonts.medium,
-    fontSize: ms(13),
+    fontSize: ms(12),
     color: colors.warning,
-    marginTop: ms(6),
+    marginTop: ms(4),
   },
-  sizeMatchLine: {
-    fontFamily: fonts.medium,
+  fallbackTitle: {
+    fontFamily: fonts.semiBold,
+    fontSize: ms(18),
+    lineHeight: ms(24),
+    color: colors.text,
+  },
+  scanPreview: {
+    borderRadius: ms(14),
+    overflow: 'hidden',
+    backgroundColor: colors.surfaceMuted,
+  },
+  scanImage: {
+    width: '100%',
+    height: mvs(180),
+  },
+  tipText: {
+    fontFamily: fonts.regular,
     fontSize: ms(13),
-    color: colors.primaryDark,
-    marginTop: ms(6),
+    lineHeight: ms(19),
+    color: colors.textSecondary,
+  },
+  footer: {
+    gap: ms(8),
+    paddingTop: ms(8),
+  },
+  primaryButton: {
+    backgroundColor: colors.primary,
+    paddingVertical: ms(14),
+    paddingHorizontal: ms(28),
+    borderRadius: ms(50),
+    alignItems: 'center',
+    minHeight: ms(50),
+    justifyContent: 'center',
+  },
+  primaryButtonText: {
+    fontFamily: fonts.semiBold,
+    fontSize: ms(15),
+    color: colors.white,
+  },
+  secondaryLink: {
+    alignSelf: 'center',
+    paddingVertical: ms(8),
+  },
+  secondaryLinkText: {
+    fontFamily: fonts.medium,
+    fontSize: ms(14),
+    color: colors.textSecondary,
   },
 });

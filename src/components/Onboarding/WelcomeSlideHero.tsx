@@ -1,10 +1,5 @@
 import React, { useEffect } from 'react';
-import {
-  Image,
-  ImageSourcePropType,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Image, ImageSourcePropType, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -133,7 +128,7 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   logo: {
-    width: mvs(88),
-    height: mvs(88),
+    width: mvs(130),
+    height: mvs(130),
   },
 });

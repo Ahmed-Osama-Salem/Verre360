@@ -76,12 +76,21 @@ export function getScanFrameMetrics() {
   const guideSize = screenWidth * SCAN_GUIDE_WIDTH_RATIO;
   const frameTop = screenHeight / 2 - guideSize / 2;
   const frameSideInset = (screenWidth - guideSize) / 2;
+  // Mirrors the card-zone math in ScanGuideOverlay (CARD_GAP/CARD_WIDTH/
+  // CARD_HEIGHT) so UI consumers (e.g. onboarding ghosts) can position against
+  // the same card slot without measuring or touching the overlay itself.
+  const cardGap = ms(20);
+  const cardWidth = guideSize * 0.5;
+  const cardHeight = cardWidth / 1.585;
   return {
     screenWidth,
     screenHeight,
     guideSize,
     frameTop,
     frameSideInset,
+    cardGap,
+    cardWidth,
+    cardHeight,
   };
 }
 

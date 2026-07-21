@@ -1,18 +1,33 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
+  runOnJS,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
-  withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SCAN_GUIDE_COPY } from '../copy/scanGuideCopy';
-import ScanSetupCompare from './ScanSetupCompare';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { ms } from '../theme/scale';
+
+const LID_CARD = require('../Assets/images/lidCardScan.png');
+
+const SHEET = {
+  surface: colors.background,
+  handle: colors.border,
+  text: colors.text,
+  textMuted: colors.textSecondary,
+  badgeBg: colors.primaryMuted,
+  badgeText: colors.primaryDark,
+  imageBg: colors.surfaceMuted,
+  button: colors.primary,
+  buttonText: colors.white,
+  border: colors.border,
+};
+
+const H_PADDING = ms(22);
 
 type ScanCoachSheetProps = {
   onStart: () => void;
@@ -20,61 +35,62 @@ type ScanCoachSheetProps = {
 
 const ScanCoachSheet = ({ onStart }: ScanCoachSheetProps) => {
   const insets = useSafeAreaInsets();
-  const buttonGlow = useSharedValue(0.35);
 
-  React.useEffect(() => {
-    buttonGlow.value = withRepeat(
-      withSequence(
-        withTiming(0.7, { duration: 1400 }),
-        withTiming(0.35, { duration: 1400 }),
-      ),
-      -1,
-      false,
-    );
-  }, [buttonGlow]);
+  const translateY = useSharedValue(0);
+  const backdropOpacity = useSharedValue(1);
 
-  const buttonStyle = useAnimatedStyle(() => ({
-    shadowOpacity: buttonGlow.value,
+  const dismiss = () => {
+    translateY.value = withTiming(600, { duration: 220 });
+    backdropOpacity.value = withTiming(0, { duration: 200 }, () => {
+      runOnJS(onStart)();
+    });
+  };
+
+  const sheetStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }],
+  }));
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: backdropOpacity.value,
   }));
 
   return (
-    <View style={styles.backdrop}>
-      <View
+    <View style={styles.root} pointerEvents="box-none">
+      <Animated.View style={[styles.backdrop, backdropStyle]} />
+      <Animated.View
         style={[
           styles.sheet,
-          {
-            paddingTop: insets.top + ms(8),
-            paddingBottom: insets.bottom + ms(16),
-          },
+          { paddingBottom: insets.bottom + ms(16) },
+          sheetStyle,
         ]}
       >
         <View style={styles.handle} />
 
-        <ScrollView
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}
-        >
-          <Text style={styles.introTitle}>{SCAN_GUIDE_COPY.coachTitle}</Text>
-          <Text style={styles.introSubtitle}>
-            {SCAN_GUIDE_COPY.coachSubtitle}
-          </Text>
-
-          <ScanSetupCompare />
-        </ScrollView>
-
-        <Animated.View style={[styles.buttonWrap, buttonStyle]}>
-          <TouchableOpacity
-            style={styles.startButton}
-            onPress={onStart}
-            accessibilityLabel="Continue to camera"
-            activeOpacity={0.88}
-          >
-            <Text style={styles.startButtonText}>
-              {SCAN_GUIDE_COPY.coachButton}
+        <View style={styles.content}>
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>
+              {SCAN_GUIDE_COPY.coachStep2Badge}
             </Text>
-          </TouchableOpacity>
-        </Animated.View>
-      </View>
+          </View>
+          <Text style={styles.title}>{SCAN_GUIDE_COPY.coachStep2Title}</Text>
+          {/* <Text style={styles.subtitle}>{SCAN_GUIDE_COPY.coachStep2Body}</Text> */}
+
+          <View style={styles.imageWrap}>
+            <View style={styles.blackSurface} />
+            <Image source={LID_CARD} style={styles.image} resizeMode="cover" />
+          </View>
+        </View>
+
+        <Pressable
+          style={styles.startButton}
+          onPress={dismiss}
+          accessibilityRole="button"
+          accessibilityLabel={SCAN_GUIDE_COPY.coachFinalStepButton}
+        >
+          <Text style={styles.startButtonText}>
+            {SCAN_GUIDE_COPY.coachFinalStepButton}
+          </Text>
+        </Pressable>
+      </Animated.View>
     </View>
   );
 };
@@ -82,56 +98,96 @@ const ScanCoachSheet = ({ onStart }: ScanCoachSheetProps) => {
 export default ScanCoachSheet;
 
 const styles = StyleSheet.create({
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: colors.overlay,
+  root: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     justifyContent: 'flex-end',
     zIndex: 20,
   },
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
   sheet: {
-    backgroundColor: colors.background,
-    borderTopLeftRadius: ms(28),
-    borderTopRightRadius: ms(28),
-    paddingHorizontal: ms(22),
-    maxHeight: '94%',
+    backgroundColor: SHEET.surface,
+    borderTopLeftRadius: ms(26),
+    borderTopRightRadius: ms(26),
+    paddingHorizontal: H_PADDING,
+    paddingTop: ms(10),
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: SHEET.border,
+    height: '65%',
   },
   handle: {
     alignSelf: 'center',
-    width: ms(40),
-    height: ms(4),
-    borderRadius: ms(2),
-    backgroundColor: colors.border,
-    marginBottom: ms(10),
+    width: ms(44),
+    height: ms(5),
+    borderRadius: ms(3),
+    backgroundColor: SHEET.handle,
+    marginBottom: ms(16),
   },
   content: {
-    paddingBottom: ms(12),
+    flex: 1,
+    alignItems: 'center',
   },
-  introTitle: {
+  badge: {
+    alignSelf: 'center',
+    backgroundColor: SHEET.badgeBg,
+    paddingVertical: ms(5),
+    paddingHorizontal: ms(12),
+    borderRadius: ms(20),
+    marginBottom: ms(12),
+  },
+  badgeText: {
     fontFamily: fonts.semiBold,
-    fontSize: ms(26),
-    color: colors.text,
+    fontSize: ms(11),
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: SHEET.badgeText,
+  },
+  title: {
+    fontFamily: fonts.bold,
+    fontSize: ms(24),
+    color: SHEET.text,
     textAlign: 'center',
     marginBottom: ms(6),
+    paddingHorizontal: ms(8),
   },
-  introSubtitle: {
+  subtitle: {
     fontFamily: fonts.regular,
-    fontSize: ms(14),
-    color: colors.textSecondary,
+    fontSize: ms(15),
+    color: SHEET.textMuted,
     textAlign: 'center',
-    marginBottom: ms(16),
-    lineHeight: ms(20),
-    paddingHorizontal: ms(4),
+    lineHeight: ms(21),
+    marginBottom: ms(18),
+    paddingHorizontal: ms(8),
   },
-  buttonWrap: {
-    marginTop: ms(6),
-    gap: ms(10),
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: ms(12),
-    elevation: 4,
+  imageWrap: {
+    width: '100%',
+    flex: 1,
+    borderRadius: ms(18),
+    backgroundColor: '#000000',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    marginBottom: ms(18),
+  },
+  blackSurface: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: '#000000',
+  },
+  image: {
+    width: '100%',
+    height: '100%',
   },
   startButton: {
-    backgroundColor: colors.primary,
+    backgroundColor: SHEET.button,
     borderRadius: ms(50),
     paddingVertical: ms(16),
     alignItems: 'center',
@@ -139,6 +195,6 @@ const styles = StyleSheet.create({
   startButtonText: {
     fontFamily: fonts.semiBold,
     fontSize: ms(16),
-    color: colors.white,
+    color: SHEET.buttonText,
   },
 });

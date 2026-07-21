@@ -8,19 +8,19 @@
 
 /* Begin PBXBuildFile section */
 		0C80B921A6F3F58F76C31292 /* libPods-Verre360.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DCACB8F33CDC322A6C60F78 /* libPods-Verre360.a */; };
-		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
-		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
-		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
-		DE362748448F11C98F23E067 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
-		2B6F832085D94314934906E2 /* Inter_18pt-ExtraLight.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 1FE5276AAD674817AB653687 /* Inter_18pt-ExtraLight.ttf */; };
-		EBD4F3BFB8604A388389D229 /* Inter_18pt-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 207059C770AB46668534022B /* Inter_18pt-ExtraBold.ttf */; };
-		8121470ADA3845AEABE11BB3 /* Inter_18pt-Thin.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 48237559725348AF919BDBF9 /* Inter_18pt-Thin.ttf */; };
-		D06373A385434A6E9D04F824 /* Inter_18pt-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 46BE4EE3930B46F29B377DB4 /* Inter_18pt-Bold.ttf */; };
-		F1F9699DF35A4AC79CEDED71 /* Inter_18pt-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9260DC2E869F4BBEAE4840CF /* Inter_18pt-Medium.ttf */; };
-		4505BBDE87C14AB6A1CF6974 /* Inter_18pt-Black.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 39D192919AC943548458DAA1 /* Inter_18pt-Black.ttf */; };
-		1BC44FCBFD854D65BBE8B95E /* Inter_18pt-Light.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 971A82510268463286DCA94D /* Inter_18pt-Light.ttf */; };
-		D3672914E8E645B5AABD2432 /* Inter_18pt-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B3274F185E814E259CB9A7E2 /* Inter_18pt-SemiBold.ttf */; };
 		120FB968727D42C7BFE221DA /* Inter_18pt-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 84C965EDB69342A18BF91805 /* Inter_18pt-Regular.ttf */; };
+		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
+		1BC44FCBFD854D65BBE8B95E /* Inter_18pt-Light.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 971A82510268463286DCA94D /* Inter_18pt-Light.ttf */; };
+		2B6F832085D94314934906E2 /* Inter_18pt-ExtraLight.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 1FE5276AAD674817AB653687 /* Inter_18pt-ExtraLight.ttf */; };
+		4505BBDE87C14AB6A1CF6974 /* Inter_18pt-Black.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 39D192919AC943548458DAA1 /* Inter_18pt-Black.ttf */; };
+		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
+		8121470ADA3845AEABE11BB3 /* Inter_18pt-Thin.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 48237559725348AF919BDBF9 /* Inter_18pt-Thin.ttf */; };
+		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		D06373A385434A6E9D04F824 /* Inter_18pt-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 46BE4EE3930B46F29B377DB4 /* Inter_18pt-Bold.ttf */; };
+		D3672914E8E645B5AABD2432 /* Inter_18pt-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B3274F185E814E259CB9A7E2 /* Inter_18pt-SemiBold.ttf */; };
+		DE362748448F11C98F23E067 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
+		EBD4F3BFB8604A388389D229 /* Inter_18pt-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 207059C770AB46668534022B /* Inter_18pt-ExtraBold.ttf */; };
+		F1F9699DF35A4AC79CEDED71 /* Inter_18pt-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9260DC2E869F4BBEAE4840CF /* Inter_18pt-Medium.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -28,21 +28,21 @@
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = Verre360/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = Verre360/Info.plist; sourceTree = "<group>"; };
 		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = Verre360/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		1FE5276AAD674817AB653687 /* Inter_18pt-ExtraLight.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter_18pt-ExtraLight.ttf"; path = "../src/Assets/fonts/Inter_18pt-ExtraLight.ttf"; sourceTree = "<group>"; };
+		207059C770AB46668534022B /* Inter_18pt-ExtraBold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter_18pt-ExtraBold.ttf"; path = "../src/Assets/fonts/Inter_18pt-ExtraBold.ttf"; sourceTree = "<group>"; };
+		39D192919AC943548458DAA1 /* Inter_18pt-Black.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter_18pt-Black.ttf"; path = "../src/Assets/fonts/Inter_18pt-Black.ttf"; sourceTree = "<group>"; };
 		3B4392A12AC88292D35C810B /* Pods-Verre360.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Verre360.debug.xcconfig"; path = "Target Support Files/Pods-Verre360/Pods-Verre360.debug.xcconfig"; sourceTree = "<group>"; };
+		46BE4EE3930B46F29B377DB4 /* Inter_18pt-Bold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter_18pt-Bold.ttf"; path = "../src/Assets/fonts/Inter_18pt-Bold.ttf"; sourceTree = "<group>"; };
+		48237559725348AF919BDBF9 /* Inter_18pt-Thin.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter_18pt-Thin.ttf"; path = "../src/Assets/fonts/Inter_18pt-Thin.ttf"; sourceTree = "<group>"; };
 		5709B34CF0A7D63546082F79 /* Pods-Verre360.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Verre360.release.xcconfig"; path = "Target Support Files/Pods-Verre360/Pods-Verre360.release.xcconfig"; sourceTree = "<group>"; };
 		5DCACB8F33CDC322A6C60F78 /* libPods-Verre360.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-Verre360.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = Verre360/AppDelegate.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = Verre360/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		84C965EDB69342A18BF91805 /* Inter_18pt-Regular.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter_18pt-Regular.ttf"; path = "../src/Assets/fonts/Inter_18pt-Regular.ttf"; sourceTree = "<group>"; };
+		9260DC2E869F4BBEAE4840CF /* Inter_18pt-Medium.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter_18pt-Medium.ttf"; path = "../src/Assets/fonts/Inter_18pt-Medium.ttf"; sourceTree = "<group>"; };
+		971A82510268463286DCA94D /* Inter_18pt-Light.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter_18pt-Light.ttf"; path = "../src/Assets/fonts/Inter_18pt-Light.ttf"; sourceTree = "<group>"; };
+		B3274F185E814E259CB9A7E2 /* Inter_18pt-SemiBold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter_18pt-SemiBold.ttf"; path = "../src/Assets/fonts/Inter_18pt-SemiBold.ttf"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
-		1FE5276AAD674817AB653687 /* Inter_18pt-ExtraLight.ttf */ = {isa = PBXFileReference; name = "Inter_18pt-ExtraLight.ttf"; path = "../src/Assets/fonts/Inter_18pt-ExtraLight.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
-		207059C770AB46668534022B /* Inter_18pt-ExtraBold.ttf */ = {isa = PBXFileReference; name = "Inter_18pt-ExtraBold.ttf"; path = "../src/Assets/fonts/Inter_18pt-ExtraBold.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
-		48237559725348AF919BDBF9 /* Inter_18pt-Thin.ttf */ = {isa = PBXFileReference; name = "Inter_18pt-Thin.ttf"; path = "../src/Assets/fonts/Inter_18pt-Thin.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
-		46BE4EE3930B46F29B377DB4 /* Inter_18pt-Bold.ttf */ = {isa = PBXFileReference; name = "Inter_18pt-Bold.ttf"; path = "../src/Assets/fonts/Inter_18pt-Bold.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
-		9260DC2E869F4BBEAE4840CF /* Inter_18pt-Medium.ttf */ = {isa = PBXFileReference; name = "Inter_18pt-Medium.ttf"; path = "../src/Assets/fonts/Inter_18pt-Medium.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
-		39D192919AC943548458DAA1 /* Inter_18pt-Black.ttf */ = {isa = PBXFileReference; name = "Inter_18pt-Black.ttf"; path = "../src/Assets/fonts/Inter_18pt-Black.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
-		971A82510268463286DCA94D /* Inter_18pt-Light.ttf */ = {isa = PBXFileReference; name = "Inter_18pt-Light.ttf"; path = "../src/Assets/fonts/Inter_18pt-Light.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
-		B3274F185E814E259CB9A7E2 /* Inter_18pt-SemiBold.ttf */ = {isa = PBXFileReference; name = "Inter_18pt-SemiBold.ttf"; path = "../src/Assets/fonts/Inter_18pt-SemiBold.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
-		84C965EDB69342A18BF91805 /* Inter_18pt-Regular.ttf */ = {isa = PBXFileReference; name = "Inter_18pt-Regular.ttf"; path = "../src/Assets/fonts/Inter_18pt-Regular.ttf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -311,7 +311,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 16;
 				DEVELOPMENT_TEAM = 36SSUCS4UF;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Verre360/Info.plist;
@@ -329,6 +329,9 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.verre360mobile.app;
 				PRODUCT_NAME = Verre360;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -342,7 +345,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 16;
 				DEVELOPMENT_TEAM = 36SSUCS4UF;
 				INFOPLIST_FILE = Verre360/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
@@ -359,6 +362,9 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.verre360mobile.app;
 				PRODUCT_NAME = Verre360;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 				VERSIONING_SYSTEM = "apple-generic";

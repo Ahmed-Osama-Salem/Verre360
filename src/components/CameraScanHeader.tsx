@@ -8,9 +8,9 @@ import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { ms } from '../theme/scale';
 
-export const CAMERA_HEADER_ROW_HEIGHT = ms(44);
-export const CAMERA_HEADER_PRODUCT_HEIGHT = ms(52);
-export const CAMERA_HEADER_SUBTITLE_HEIGHT = ms(36);
+export const CAMERA_HEADER_ROW_HEIGHT = ms(36);
+export const CAMERA_HEADER_PRODUCT_HEIGHT = ms(48);
+export const CAMERA_HEADER_SUBTITLE_HEIGHT = ms(28);
 
 type CameraScanHeaderProps = {
   topInset: number;
@@ -27,12 +27,9 @@ type CameraScanHeaderProps = {
 const CameraScanHeader = ({
   topInset,
   onBack,
-  onOpenSetupGuide,
-  showSetupGuide = false,
   title = SCAN_GUIDE_COPY.cameraTitle,
   subtitle = SCAN_GUIDE_COPY.cameraSubtitle,
   showSubtitle = true,
-  subtitleVariant: _subtitleVariant = 'default',
   productSession,
 }: CameraScanHeaderProps) => {
   const productDisplay = useMemo(
@@ -41,95 +38,84 @@ const CameraScanHeader = ({
     [productSession],
   );
 
-  const productMeta = useMemo(() => {
-    if (productDisplay == null) {
-      return null;
-    }
-    const parts: string[] = [];
-    if (productDisplay.brand) {
-      parts.push(productDisplay.brand);
-    }
-    if (productDisplay.sizeCode) {
-      parts.push(`Size ${productDisplay.sizeCode}`);
-    }
-    return parts.length > 0 ? parts.join(' · ') : null;
-  }, [productDisplay]);
-
   const showProductRow = productDisplay != null;
   const showSubtitleRow =
     showSubtitle && !showProductRow && subtitle.length > 0;
 
   return (
-    <View style={[styles.header, { paddingTop: topInset + ms(8) }]}>
-      <View style={styles.panel}>
-        <View style={styles.toolbar}>
-          <TouchableOpacity
-            onPress={onBack}
-            accessibilityLabel="Go back"
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            activeOpacity={0.88}
-            style={styles.backBtn}
-          >
-            <Text style={styles.backChevron}>‹</Text>
-            {/* <Text style={styles.backLabel}>Back</Text> */}
-          </TouchableOpacity>
+    <View style={[styles.header, { paddingTop: topInset + ms(6) }]}>
+      <View style={styles.toolbar}>
+        <TouchableOpacity
+          onPress={onBack}
+          accessibilityLabel="Go back"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          activeOpacity={0.88}
+          style={styles.backBtn}
+        >
+          <Text style={styles.backChevron}>‹</Text>
+        </TouchableOpacity>
 
-          <Text style={styles.title} numberOfLines={1}>
-            {title}
-          </Text>
-
-          {/* {showSetupGuide && onOpenSetupGuide ? (
-            <TouchableOpacity
-              onPress={onOpenSetupGuide}
-              accessibilityLabel="Open setup guide"
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              activeOpacity={0.88}
-              style={styles.guideBtn}
-            >
-              <Text style={styles.guideText}>
-                {SCAN_GUIDE_COPY.setupGuideButton}
-              </Text>
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.sideSpacer} />
-          )} */}
-        </View>
-
-        {showProductRow && productDisplay != null ? (
-          <View style={styles.productRow}>
-            {productDisplay.imageUrl ? (
-              <Image
-                source={{ uri: productDisplay.imageUrl }}
-                style={styles.thumbnail}
-                resizeMode="cover"
-              />
-            ) : (
-              <View style={[styles.thumbnail, styles.thumbnailPlaceholder]}>
-                <Text style={styles.placeholderLetter}>
-                  {productDisplay.name.charAt(0).toUpperCase()}
-                </Text>
-              </View>
-            )}
-
-            <View style={styles.productText}>
-              <Text style={styles.productName} numberOfLines={1}>
-                {productDisplay.name}
-              </Text>
-              {productMeta ? (
-                <Text style={styles.productMeta} numberOfLines={1}>
-                  {productMeta}
-                </Text>
-              ) : null}
-            </View>
-          </View>
-        ) : null}
-
-        {showSubtitleRow ? (
-          <Text style={styles.subtitle} numberOfLines={2}>
-            {subtitle}
-          </Text>
-        ) : null}
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
       </View>
+
+      {showProductRow && productDisplay != null ? (
+        <View
+          style={styles.productCard}
+          accessibilityLabel={
+            productDisplay.isUnknown
+              ? `New jar barcode ${productDisplay.barcode}`
+              : `${productDisplay.name}${
+                  productDisplay.metaLine
+                    ? `, ${productDisplay.metaLine}`
+                    : ''
+                }`
+          }
+        >
+          {productDisplay.imageUrl ? (
+            <Image
+              source={{ uri: productDisplay.imageUrl }}
+              style={styles.thumbnail}
+              resizeMode="cover"
+            />
+          ) : (
+            <View style={[styles.thumbnail, styles.thumbnailPlaceholder]}>
+              <Text style={styles.placeholderGlyph}>
+                {productDisplay.isUnknown ? '▦' : '●'}
+              </Text>
+            </View>
+          )}
+
+          <View style={styles.productText}>
+            {productDisplay.eyebrow ? (
+              <Text style={styles.productEyebrow} numberOfLines={1}>
+                {productDisplay.eyebrow}
+              </Text>
+            ) : null}
+            <Text
+              style={[
+                styles.productName,
+                productDisplay.isUnknown && styles.productBarcode,
+              ]}
+              numberOfLines={1}
+            >
+              {productDisplay.name}
+            </Text>
+            {productDisplay.metaLine ? (
+              <Text style={styles.productMeta} numberOfLines={1}>
+                {productDisplay.metaLine}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+
+      {showSubtitleRow ? (
+        <Text style={styles.subtitle} numberOfLines={2}>
+          {subtitle}
+        </Text>
+      ) : null}
     </View>
   );
 };
@@ -143,13 +129,11 @@ export function getCameraHeaderHeight(
 
   return (
     topInset +
-    ms(8) +
-    ms(10) +
+    ms(6) +
     CAMERA_HEADER_ROW_HEIGHT +
-    (hasProduct ? ms(10) + CAMERA_HEADER_PRODUCT_HEIGHT : 0) +
-    (hasSubtitle ? ms(8) + CAMERA_HEADER_SUBTITLE_HEIGHT : 0) +
-    ms(10) +
-    ms(8)
+    (hasProduct ? ms(8) + CAMERA_HEADER_PRODUCT_HEIGHT : 0) +
+    (hasSubtitle ? ms(6) + CAMERA_HEADER_SUBTITLE_HEIGHT : 0) +
+    ms(6)
   );
 }
 
@@ -163,20 +147,7 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 12,
     paddingHorizontal: ms(14),
-    paddingBottom: ms(8),
-  },
-  panel: {
-    // backgroundColor: colors.primaryMuted,
-    borderRadius: ms(16),
-    paddingHorizontal: ms(12),
-    paddingVertical: ms(10),
-    gap: ms(10),
-    // flex: 1,
-    // shadowColor: '#000',
-    // shadowOffset: { width: 0, height: ms(4) },
-    // shadowOpacity: 0.14,
-    // shadowRadius: ms(12),
-    // elevation: 6,
+    gap: ms(8),
   },
   toolbar: {
     flexDirection: 'row',
@@ -184,62 +155,44 @@ const styles = StyleSheet.create({
     minHeight: CAMERA_HEADER_ROW_HEIGHT,
   },
   backBtn: {
-    flexDirection: 'row',
+    width: ms(34),
+    height: ms(34),
+    borderRadius: ms(17),
     alignItems: 'center',
-    gap: ms(2),
-    minHeight: ms(36),
-    minWidth: ms(40),
     justifyContent: 'center',
-    paddingHorizontal: ms(10),
-    paddingVertical: ms(6),
-    borderRadius: ms(40),
-    backgroundColor: colors.white,
+    backgroundColor: 'rgba(255,255,255,0.94)',
   },
   backChevron: {
     fontFamily: fonts.regular,
-    fontSize: ms(24),
-    lineHeight: ms(28),
-    marginTop: -ms(2),
-    color: colors.primary,
-  },
-  backLabel: {
-    fontFamily: fonts.semiBold,
-    fontSize: ms(16),
+    fontSize: ms(22),
+    lineHeight: ms(26),
+    marginTop: -ms(1),
     color: colors.primaryDark,
   },
   title: {
     flex: 1,
-    fontFamily: fonts.bold,
-    fontSize: ms(24),
+    fontFamily: fonts.semiBold,
+    fontSize: ms(17),
+    letterSpacing: -0.2,
     color: colors.white,
-    // textAlign: 'center',
     paddingHorizontal: ms(10),
+    textShadowColor: 'rgba(0,0,0,0.35)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
-  guideBtn: {
-    minWidth: ms(72),
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    paddingVertical: ms(4),
-  },
-  guideText: {
-    fontFamily: fonts.medium,
-    fontSize: ms(13),
-    color: colors.primary,
-  },
-  sideSpacer: {
-    minWidth: ms(72),
-  },
-  productRow: {
+  productCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: ms(10),
-    paddingTop: ms(2),
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
+    paddingVertical: ms(8),
+    paddingHorizontal: ms(10),
+    borderRadius: ms(14),
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    minHeight: CAMERA_HEADER_PRODUCT_HEIGHT,
   },
   thumbnail: {
-    width: ms(40),
-    height: ms(40),
+    width: ms(32),
+    height: ms(32),
     borderRadius: ms(8),
     backgroundColor: colors.primaryMuted,
   },
@@ -247,33 +200,47 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  placeholderLetter: {
-    fontFamily: fonts.semiBold,
-    fontSize: ms(16),
+  placeholderGlyph: {
+    fontFamily: fonts.medium,
+    fontSize: ms(12),
     color: colors.primaryDark,
   },
   productText: {
     flex: 1,
-    gap: ms(2),
+    gap: ms(1),
+  },
+  productEyebrow: {
+    fontFamily: fonts.medium,
+    fontSize: ms(9),
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: colors.primaryDark,
   },
   productName: {
     fontFamily: fonts.semiBold,
-    fontSize: ms(14),
-    lineHeight: ms(18),
+    fontSize: ms(13),
+    lineHeight: ms(16),
+    letterSpacing: -0.2,
     color: colors.text,
+  },
+  productBarcode: {
+    fontFamily: fonts.medium,
+    letterSpacing: 0.6,
   },
   productMeta: {
     fontFamily: fonts.regular,
-    fontSize: ms(12),
-    lineHeight: ms(16),
+    fontSize: ms(11),
+    lineHeight: ms(14),
     color: colors.textSecondary,
   },
   subtitle: {
     fontFamily: fonts.regular,
-    fontSize: ms(13),
-    lineHeight: ms(18),
+    fontSize: ms(12),
+    lineHeight: ms(16),
     textAlign: 'center',
-    color: colors.textSecondary,
-    paddingHorizontal: ms(4),
+    color: 'rgba(255,255,255,0.88)',
+    textShadowColor: 'rgba(0,0,0,0.35)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
 });

@@ -1,10 +1,6 @@
-/** Strip non-digits and pad 12-digit UPC-A to EAN-13. */
+/** Strip non-digits so we match the barcode as stored in the sheet. */
 export function normalizeBarcode(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
-  if (digits.length === 12) {
-    return `0${digits}`;
-  }
-  return digits;
+  return raw.replace(/\D/g, '');
 }
 
 export function isValidBarcode(raw: string): boolean {

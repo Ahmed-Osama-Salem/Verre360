@@ -30,7 +30,17 @@ export const SCAN_GUIDE_COPY = {
   ] as const,
 
   coachTitle: 'Set up before you scan',
-  coachSubtitle: 'Two steps on the table — then you’re ready to align.',
+  coachSubtitle:
+    'Place the lid and card on a black surface — then you’re ready.',
+  coachFinalStepButton: 'Start scan',
+  coachNextButtonShort: 'Next',
+  coachStep1Badge: 'Step 1 of 2',
+  coachStep1Title: 'Use a clean black surface',
+  coachStep1Body: '',
+  coachStep2Badge: 'Setup',
+  coachStep2Title: 'Place lid and card on a black surface',
+  coachStep2Body:
+    'Use a clean black surface. Lay the lid flipped (inside up) next to the reference card.',
   coachPageLabelSetup: 'Step 1 · Table setup',
   coachPageLabelAlign: 'Step 2 · Align',
   coachPageLabelDemo: 'Step 3 · Watch & scan',
@@ -118,6 +128,12 @@ export const SCAN_GUIDE_COPY = {
   gapLabel: 'Leave a gap',
   gapZoneLabel: 'gap',
   crossCenterHint: 'Set cross in the center of the lid',
+  assistantStep1Hint: 'Set the lid and card in place',
+  assistantStep2Hint: 'Hold phone flat, then tap Scan',
+  assistantSpeechGreeting: 'Hello, I am your Verre assistant.',
+  assistantSpeechStep1: 'Place the lid and card in their places.',
+  assistantSpeechStep2:
+    'Hold your phone flat to make it green, then press scan.',
   holdStillDontMove: "Don't move your phone",
 
   distanceGoodChip: 'Distance',
@@ -352,55 +368,86 @@ export const SCAN_GUIDE_COPY = {
   scanBannerTimedOut: 'Scan timed out — tap Start scan to try again',
   scanBannerIdle: 'Tap Start scan when your lid and card are in the frame',
 
-  barcodeHubScreenTitle: 'Start scan',
-  barcodeHubHeadline: 'Identify your jar',
-  barcodeHubTitle: 'How would you like to identify your jar?',
+  barcodeHubScreenTitle: 'Your jar’s barcode',
+  barcodeHubStepBadge: 'Step 1',
+  barcodeHubStepHeadline: 'Scan or enter your barcode',
+  barcodeHubHeadline: 'Your jar’s barcode',
+  barcodeHubTitle: 'Your jar’s barcode',
   barcodeHubSubtitle:
-    'Scan or enter the barcode on your jar label — we’ll find the right lid size.',
-  barcodeHubScanCard: 'Scan Barcode',
-  barcodeHubScanCardBody: 'Use your camera to read the label',
-  barcodeHubEnterCard: 'Enter Barcode',
-  barcodeHubEnterCardBody: 'Type the numbers from the packaging',
+    'Every order starts here. Scan the label, or type the numbers.',
+  barcodeHubScanCard: 'Scan barcode',
+  barcodeHubScanCardBody: 'Use your camera on the jar label',
+  barcodeHubEnterCard: 'Enter barcode',
+  barcodeHubEnterCardBody: 'Type the numbers manually',
   barcodeHubOr: 'or',
   barcodeHubScanLid: 'Scan your lid',
   barcodeHubScanLidBody:
     'No barcode handy? Measure your lid with the camera instead.',
+  barcodeHubNoBarcodeLink: 'No barcode? Scan your lid instead',
   barcodeHubDebugDivider: 'debug',
   barcodeHubDebugScanLidBody: 'Skip barcode and test the lid scan directly.',
   barcodeHubProgress: ['Barcode', 'Identify', 'Lid', 'Design'] as const,
 
-  barcodeCameraTitle: 'Scan product barcode',
+  barcodeCameraTitle: 'Scan barcode',
   barcodeCameraSubtitle: 'Point your camera at the barcode on the jar or label',
   barcodeCameraLooking: 'Looking for barcode…',
   barcodeCameraLoading: 'Fetching product info…',
   barcodeCameraError: 'Could not look up this barcode — try again',
 
   barcodeManualTitle: 'Enter barcode',
-  barcodeManualSubtitle: 'Type the numbers printed below the barcode',
-  barcodeManualPlaceholder: 'Enter barcode',
+  barcodeManualSubtitle:
+    'Type the numbers printed under the barcode on your jar.',
+  barcodeManualPlaceholder: 'e.g. 688267125201',
   barcodeManualInvalid: 'Enter a valid barcode (8–13 digits)',
   barcodeManualLookup: 'Look up product',
-  barcodeManualScanInstead: 'Scan with camera instead',
+  barcodeManualScanInstead: 'Scan with camera',
 
   productConfirmTitle: 'Your jar',
+  productConfirmMatchedEyebrow: 'Matched',
+  productConfirmNewEyebrow: 'Step 2',
+  productConfirmMatchedSubtitle:
+    'We know this jar. You’re ready to design your lid.',
   productConfirmMatchedBadge: 'We’ve matched this jar before.',
   productConfirmNewBadge: 'One more step',
   productConfirmNewBody:
-    'Scan your lid so we can find the correct replacement size.',
+    'We don’t have this jar yet. Scan your lid so we can find the right size.',
   productConfirmSizeLabel: (sizeCode: string) => `Size ${sizeCode}`,
-  productConfirmDesignLid: 'Design Your Lid',
+  productConfirmDesignLid: 'Design your lid',
   productConfirmVerifyLid: 'Verify by Scanning My Lid',
-  productConfirmScanLid: 'Scan My Lid',
+  productConfirmNotMyJar: 'Not my jar',
+  productConfirmScanLid: 'Scan my lid',
   productConfirmOffUnavailable:
     'Product details unavailable from Open Food Facts',
+
+  designEyebrow: 'Design',
+  designSubtitle: 'Pick a finish and color. We’ll confirm details before production.',
+  designFitBadge: (percent: number) => `${percent}% fit`,
+  designPreviewCaption: 'Live preview — final options confirmed with you.',
+  designFinishTitle: 'Finish',
+  designFinishMatte: 'Matte',
+  designFinishGloss: 'Gloss',
+  designColorTitle: 'Color',
+  designCustomTitle: 'Custom text',
+  designCustomBody: 'Logo and engraving options coming soon.',
+  designPriceLabel: 'Starting at',
+  designContinue: 'Continue to order',
+  designFooterNote:
+    'Your fit is saved. We’ll finalize design details before production.',
+  designErrorTitle: 'Couldn’t load this lid',
+  designErrorBody: 'Please go back and try again.',
+  designGoBack: 'Go back',
 
   cameraCopyValidation: 'This scan is optional and will verify your lid.',
   cameraCopyDiscovery:
     'Scan your lid on a flat surface with a card below for scale.',
 
   cameraTitle: 'Scan your lid',
+  cameraTitleDiscovery: 'Find your size',
+  cameraTitleValidation: 'Verify your lid',
 
   resultSavedForFuture: '',
+  resultEyebrowSuccess: 'Matched',
+  resultEyebrowRetry: 'Try again',
   resultSizeMatch: (sizeCode: string) =>
     `Verified — your lid matches Size ${sizeCode}.`,
   resultSizeMismatch: (expected: string, measured: string) =>
@@ -445,7 +492,9 @@ export const SCAN_GUIDE_COPY = {
     `Inventory: Size ${sizeCode} · ${brand} · ${name}`,
   resultSizeComparison: (inventorySize: string, measuredSize: string) =>
     `Inventory: Size ${inventorySize} · Measured: Size ${measuredSize}`,
-  resultSavedToInventory: '',
+  resultSavedToInventory: (sizeCode: string) =>
+    `Saved this barcode to Size ${sizeCode} inventory.`,
+  resultSaveInventoryFailed: 'Couldn’t save barcode to inventory — try again later.',
 
   homeBarcodeStep:
     'Scan or enter your jar’s barcode — we’ll identify your jar and find the right lid.',

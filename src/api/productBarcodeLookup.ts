@@ -16,18 +16,39 @@ export type ProductBarcodeLookupResult = {
   openFoodFacts: OpenFoodFactsLookupResult;
 };
 
+/** Call OFF when the sheet has no usable brand/name (or jar not in sheet). */
+function needsOpenFoodFactsEnrichment(
+  inventory: BarcodeInventoryLookupResult,
+): boolean {
+  if (!inventory.found) {
+    return true;
+  }
+  return (
+    inventory.brand.trim().length === 0 ||
+    inventory.productName.trim().length === 0
+  );
+}
+
 /**
- * Resolve a scanned product barcode: inventory (size truth) + Open Food Facts (display).
+ * Resolve a scanned product barcode.
+ * Sheet inventory is the source of truth (size + known jar).
+ * Open Food Facts fills in name/brand/image when the sheet row lacks them.
  */
 export async function lookupProductBarcode(
   rawBarcode: string,
 ): Promise<ProductBarcodeLookupResult> {
   const barcode = normalizeBarcode(rawBarcode);
 
-  const [inventory, openFoodFacts] = await Promise.all([
-    lookupBarcodeInInventory(barcode),
-    lookupOpenFoodFactsProduct(barcode),
-  ]);
+  const inventory = await lookupBarcodeInInventory(barcode);
+
+  let openFoodFacts: OpenFoodFactsLookupResult = {
+    found: false,
+    barcode,
+  };
+
+  if (needsOpenFoodFactsEnrichment(inventory)) {
+    openFoodFacts = await lookupOpenFoodFactsProduct(barcode);
+  }
 
   const session: ProductScanSession = {
     barcode,

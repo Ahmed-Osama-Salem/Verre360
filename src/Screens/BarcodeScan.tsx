@@ -21,13 +21,16 @@ import {
   useObjectOutput,
   type ScannedObject,
 } from 'react-native-vision-camera';
-import BarcodeGlassHeader from '../components/barcode/BarcodeGlassHeader';
+import CameraScanHeader from '../components/CameraScanHeader';
 import BarcodeLookupStatus from '../components/barcode/BarcodeLookupStatus';
 import BarcodeScanFrame from '../components/barcode/BarcodeScanFrame';
 import ScanAura from '../components/ScanAura';
 import { lookupProductBarcode } from '../api/productBarcodeLookup';
 import { isValidBarcode, normalizeBarcode } from '../api/normalizeBarcode';
-import { navigateAfterBarcodeLookup, type BarcodeLookupNavigation } from '../utils/navigateAfterBarcodeLookup';
+import {
+  navigateAfterBarcodeLookup,
+  type BarcodeLookupNavigation,
+} from '../utils/navigateAfterBarcodeLookup';
 import { SCAN_GUIDE_COPY } from '../copy/scanGuideCopy';
 import { scanHaptics } from '../utils/scanHaptics';
 import { colors } from '../theme/colors';
@@ -52,6 +55,19 @@ const BarcodeScan = () => {
     SCAN_GUIDE_COPY.barcodeCameraLooking,
   );
   const scanLockRef = useRef(false);
+
+  const handleBack = useCallback(() => {
+    navigation.goBack();
+  }, [navigation]);
+
+  const header = (
+    <CameraScanHeader
+      topInset={insets.top}
+      onBack={handleBack}
+      title={SCAN_GUIDE_COPY.barcodeCameraTitle}
+      showSubtitle={false}
+    />
+  );
 
   const handleBarcode = useCallback(
     async (rawValue: string) => {
@@ -113,12 +129,8 @@ const BarcodeScan = () => {
 
   if (!hasPermission) {
     return (
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
-        <BarcodeGlassHeader
-          title={SCAN_GUIDE_COPY.barcodeCameraTitle}
-          topInset={0}
-          onBack={() => navigation.goBack()}
-        />
+      <View style={styles.screen}>
+        {header}
         <View style={styles.permissionBody}>
           {canRequestPermission ? (
             <>
@@ -151,12 +163,8 @@ const BarcodeScan = () => {
 
   if (device == null) {
     return (
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
-        <BarcodeGlassHeader
-          title={SCAN_GUIDE_COPY.barcodeCameraTitle}
-          topInset={0}
-          onBack={() => navigation.goBack()}
-        />
+      <View style={styles.screen}>
+        {header}
         <View style={styles.permissionBody}>
           <Text style={styles.permissionTitle}>No camera found</Text>
         </View>
@@ -175,15 +183,12 @@ const BarcodeScan = () => {
 
       <ScanAura status={detected ? 'success' : 'searching'} enabled />
 
-      <View style={styles.overlay}>
-        <BarcodeGlassHeader
-          title={SCAN_GUIDE_COPY.barcodeCameraTitle}
-          subtitle={SCAN_GUIDE_COPY.barcodeCameraSubtitle}
-          topInset={insets.top}
-          onBack={() => navigation.goBack()}
-        />
+      {header}
 
-        <BarcodeScanFrame scanning={!isLoading} success={detected} />
+      <View style={styles.overlay} pointerEvents="box-none">
+        <View style={styles.frameHost} pointerEvents="none">
+          <BarcodeScanFrame scanning={!isLoading} success={detected} />
+        </View>
 
         <View style={styles.statusHost}>
           <BarcodeLookupStatus
@@ -208,7 +213,11 @@ const styles = StyleSheet.create({
   },
   overlay: {
     ...StyleSheet.absoluteFill,
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
+  },
+  frameHost: {
+    ...StyleSheet.absoluteFill,
+    justifyContent: 'center',
   },
   statusHost: {
     paddingHorizontal: ms(24),
@@ -223,14 +232,14 @@ const styles = StyleSheet.create({
   permissionTitle: {
     fontFamily: fonts.semiBold,
     fontSize: ms(20),
-    color: colors.text,
+    color: colors.white,
     textAlign: 'center',
   },
   permissionMessage: {
     fontFamily: fonts.regular,
     fontSize: ms(15),
     lineHeight: ms(22),
-    color: colors.textSecondary,
+    color: 'rgba(255, 255, 255, 0.72)',
     textAlign: 'center',
     marginBottom: ms(8),
   },

@@ -38,7 +38,7 @@ export type AppStackParamList = {
 };
 
 export type RootStackParamList = {
-  Onboarding: undefined;
+  Launch: undefined;
   App: NavigatorScreenParams<AppStackParamList> | undefined;
 };
 
